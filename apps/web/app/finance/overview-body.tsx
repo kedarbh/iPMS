@@ -28,7 +28,7 @@ export function OverviewBody({ overview, names, role, now }: { overview: Finance
         </div>
         {KINDS.map((kind) => (
           <div className="fin-card" key={kind}>
-            <span className="fin-card-head"><i className={`fin-kind ${kind}`} aria-hidden="true">{KIND_LABEL[kind][0]}</i>{KIND_PLURAL[kind]}</span>
+            <span className="fin-card-head">{KIND_PLURAL[kind]}</span>
             <strong><Npr amount={waiting.byKind[kind].amount} /></strong>
             <small>{waiting.byKind[kind].count} waiting</small>
           </div>

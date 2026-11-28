@@ -66,8 +66,6 @@
 /* The total waiting on the viewer leads the strip by weight, not by a dark fill. */
 .fin-card.dark { background: transparent; }
 .fin-card.dark strong { font-size: 28px; }
-/* Kind marks are identity, not status, so they stay neutral. */
-.fin-kind { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 5px; font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: 0; background: var(--sunken, #f8fafc); color: var(--text-2, #475569); border: 1px solid var(--line); }
 
 .fin-banner { margin-bottom: 20px; padding: 14px 18px; border-radius: var(--radius-card, 14px); background: #fff; border: 1px solid var(--line); border-left: 3px solid #b91c1c; }
 .fin-banner strong { color: #b91c1c; font-size: 14px; }
@@ -135,7 +133,6 @@
   .fin-card strong, .fin-card.dark strong { margin-top: 6px; font-size: 19px; }
   .fin-card strong .fin-unit { font-size: 11px; margin-right: 3px; }
   .fin-card-head { font-size: 10.5px; }
-  .fin-kind { display: none; }
 }
 @media (max-width: 700px) { .fin-banner-head { flex-direction: column; align-items: flex-start; } .fin-pills-total { margin-left: 0; width: 100%; } }
 
