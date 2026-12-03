@@ -1,306 +1,36 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { tourFor, tourSeenKey, type TourStep } from './product-tour-steps';
 
-export interface TourStep {
-  id: string;
-  selector: string;
-  title: string;
-  content: string;
-  placement?: 'top' | 'bottom' | 'left' | 'right';
+/** The visible element a step points at, or null when none of its selectors match one on this page. */
+function findTarget(step: TourStep): Element | null {
+  if (!step.selector) return null;
+  for (const sel of step.selector.split(',').map((s) => s.trim())) {
+    const el = document.querySelector(sel);
+    if (!el) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) return el;
+  }
+  return null;
 }
 
-/** Role-specific Guided Tour steps tailored to permissions and actual workflows. */
-const ROLE_STEPS: Record<string, readonly TourStep[]> = {
-  finance: [
-    {
-      id: 'finance-nav',
-      selector: '.nav-section[aria-labelledby="nav-finance"], .sidebar nav, a[href="/finance"]',
-      title: 'Finance Workspace',
-      content: 'Navigate cash advances, expense category limits, and monthly spend reports.',
-      placement: 'right',
-    },
-    {
-      id: 'finance-search',
-      selector: '.top-search, input[type="search"]',
-      title: 'Voucher & Expense Search',
-      content: 'Quickly search advance requests by voucher number, engineer name, or cell site code.',
-      placement: 'bottom',
-    },
-    {
-      id: 'finance-notifs',
-      selector: '.notif-bell-btn, .notif-wrapper',
-      title: 'Disbursement Alerts',
-      content: 'Receive real-time alerts when field travel claims are submitted or approved for payout.',
-      placement: 'bottom',
-    },
-    {
-      id: 'finance-profile',
-      selector: '.sidebar-user, .sidebar-user-link',
-      title: 'Finance Officer Account',
-      content: 'View your assigned finance scope, approval thresholds, and security credentials.',
-      placement: 'right',
-    },
-    {
-      id: 'finance-queue',
-      selector: '.finance-tabs, .panel, .dashboard .panel',
-      title: 'Requests & Approvals',
-      content: 'Review pending cash advances, verify site expenses against receipts, and disburse settlements.',
-      placement: 'bottom',
-    },
-  ],
-  qc: [
-    {
-      id: 'qc-nav',
-      selector: '.nav-section[aria-labelledby="nav-quality"], .sidebar nav, a[href*="quality"]',
-      title: 'Quality & EHS Hub',
-      content: 'Access work order review queues and digital checklist template libraries across cell sites.',
-      placement: 'right',
-    },
-    {
-      id: 'qc-search',
-      selector: '.top-search, input[type="search"]',
-      title: 'Inspection Search',
-      content: 'Instantly look up work orders by site ID (e.g. KTM-T01), tower height, or assigned field engineer.',
-      placement: 'bottom',
-    },
-    {
-      id: 'qc-notifs',
-      selector: '.notif-bell-btn, .notif-wrapper',
-      title: 'QC Review Alerts',
-      content: 'Get notified instantly when field engineers submit completed tower inspection checklists.',
-      placement: 'bottom',
-    },
-    {
-      id: 'qc-profile',
-      selector: '.sidebar-user, .sidebar-user-link',
-      title: 'QC Credentials',
-      content: 'Manage your quality assurance credentials, digital sign-off authority, and security settings.',
-      placement: 'right',
-    },
-    {
-      id: 'qc-queue',
-      selector: '.ov-kpis, .queue, .task-list, .panel',
-      title: 'Quality Review Queue',
-      content: 'Examine watermarked photos, verify GPS geofence compliance, and approve or return for rework.',
-      placement: 'bottom',
-    },
-  ],
-  manager: [
-    {
-      id: 'manager-nav',
-      selector: '.sidebar nav, a[href="/projects"]',
-      title: 'Portfolio Management',
-      content: 'Coordinate nationwide telecom rollouts, track cell tower milestones, and assign work packages.',
-      placement: 'right',
-    },
-    {
-      id: 'manager-search',
-      selector: '.top-search, input[type="search"]',
-      title: 'Omni-Search',
-      content: 'Locate cell sites, antenna upgrades, and dispatch tickets across all 7 provinces of Nepal.',
-      placement: 'bottom',
-    },
-    {
-      id: 'manager-notifs',
-      selector: '.notif-bell-btn, .notif-wrapper',
-      title: 'Project Updates',
-      content: 'Stay informed on task milestone completions, QC approvals, and field dispatch blockers.',
-      placement: 'bottom',
-    },
-    {
-      id: 'manager-profile',
-      selector: '.sidebar-user, .sidebar-user-link',
-      title: 'Manager Identity',
-      content: 'Review your assigned project permissions, delegation rules, and administrative preferences.',
-      placement: 'right',
-    },
-    {
-      id: 'manager-dashboard',
-      selector: '.ov-kpis, .metrics, .workspace-content, .panel',
-      title: 'Operational Metrics',
-      content: 'Monitor active cell site installations, completion rates, and daily field crew progress.',
-      placement: 'bottom',
-    },
-  ],
-  director: [
-    {
-      id: 'director-nav',
-      selector: '.sidebar nav',
-      title: 'Executive Governance',
-      content: 'Access high-level project rollouts, audit trails, and multi-region telecom capital allocation.',
-      placement: 'right',
-    },
-    {
-      id: 'director-search',
-      selector: '.top-search, input[type="search"]',
-      title: 'Enterprise Search',
-      content: 'Find any telecom project, contractor organisation, or high-value financial disbursement.',
-      placement: 'bottom',
-    },
-    {
-      id: 'director-notifs',
-      selector: '.notif-bell-btn, .notif-wrapper',
-      title: 'Priority Notifications',
-      content: 'Get alerted on critical SLA breaches, milestone sign-offs, and major budget authorizations.',
-      placement: 'bottom',
-    },
-    {
-      id: 'director-profile',
-      selector: '.sidebar-user, .sidebar-user-link',
-      title: 'Director Profile',
-      content: 'Manage executive security policies, audit delegations, and authentication keys.',
-      placement: 'right',
-    },
-    {
-      id: 'director-kpis',
-      selector: '.ov-kpis, .metrics, .panel',
-      title: 'Executive Dashboard',
-      content: 'Analyze nationwide completion percentages, budget variances, and QC audit compliance rates.',
-      placement: 'bottom',
-    },
-  ],
-  admin: [
-    {
-      id: 'admin-nav',
-      selector: '.sidebar nav, a[href="/users"]',
-      title: 'Platform Governance',
-      content: 'Manage user provisioning, RBAC role assignments, security scopes, and system audit logs.',
-      placement: 'right',
-    },
-    {
-      id: 'admin-search',
-      selector: '.top-search, input[type="search"]',
-      title: 'Global Search',
-      content: 'Query any user, tower asset, checklist version, or system activity across the entire platform.',
-      placement: 'bottom',
-    },
-    {
-      id: 'admin-notifs',
-      selector: '.notif-bell-btn, .notif-wrapper',
-      title: 'System Alerts',
-      content: 'Real-time monitoring of security access events, role updates, and platform operational status.',
-      placement: 'bottom',
-    },
-    {
-      id: 'admin-profile',
-      selector: '.sidebar-user, .sidebar-user-link',
-      title: 'Admin Credentials',
-      content: 'Manage superuser credentials, session policies, and cryptographic security tokens.',
-      placement: 'right',
-    },
-    {
-      id: 'admin-overview',
-      selector: '.ov-kpis, .metrics, .panel',
-      title: 'System Overview',
-      content: 'Track active user sessions, permission distribution, and platform compliance health.',
-      placement: 'bottom',
-    },
-  ],
-  engineer: [
-    {
-      id: 'engineer-nav',
-      selector: '.sidebar nav, a[href*="work-order"]',
-      title: 'Field Tasks',
-      content: 'View assigned cell towers, scheduled maintenance visits, and travel expense claims.',
-      placement: 'right',
-    },
-    {
-      id: 'engineer-search',
-      selector: '.top-search, input[type="search"]',
-      title: 'Site Lookup',
-      content: 'Quickly find tower coordinates, site access instructions, and safety guidelines.',
-      placement: 'bottom',
-    },
-    {
-      id: 'engineer-notifs',
-      selector: '.notif-bell-btn, .notif-wrapper',
-      title: 'Task Notifications',
-      content: 'Get notified when new work orders are assigned or returned by QC for evidence rework.',
-      placement: 'bottom',
-    },
-    {
-      id: 'engineer-profile',
-      selector: '.sidebar-user, .sidebar-user-link',
-      title: 'Engineer Profile',
-      content: 'Check your field certification, regional telecom deployment, and mobile sync status.',
-      placement: 'right',
-    },
-    {
-      id: 'engineer-queue',
-      selector: '.ov-kpis, .tasks, .panel',
-      title: 'Active Dispatches',
-      content: 'Review today\'s assigned tower tasks, execute inspection checklists, and verify site status.',
-      placement: 'bottom',
-    },
-  ],
-};
-
-function resolveUserRole(explicitRole?: string): string {
-  if (explicitRole) {
-    const lower = explicitRole.toLowerCase();
-    if (ROLE_STEPS[lower]) return lower;
-    if (lower.includes('finance')) return 'finance';
-    if (lower.includes('qc') || lower.includes('quality')) return 'qc';
-    if (lower.includes('director')) return 'director';
-    if (lower.includes('manager')) return 'manager';
-    if (lower.includes('engineer')) return 'engineer';
-    if (lower.includes('admin')) return 'admin';
-  }
-
-  if (typeof document === 'undefined') return 'admin';
-
-  const sidebar = document.querySelector('.sidebar');
-  const home = sidebar?.getAttribute('data-user-home');
-  if (home && ROLE_STEPS[home.toLowerCase()]) {
-    return home.toLowerCase();
-  }
-
-  const roleAttr = sidebar?.getAttribute('data-user-role') ||
-    document.querySelector('.sidebar-user')?.getAttribute('data-role') ||
-    document.querySelector('.sidebar-user-meta span')?.textContent;
-
-  if (roleAttr) {
-    const lower = roleAttr.toLowerCase();
-    if (lower.includes('finance')) return 'finance';
-    if (lower.includes('qc') || lower.includes('quality')) return 'qc';
-    if (lower.includes('director')) return 'director';
-    if (lower.includes('manager')) return 'manager';
-    if (lower.includes('engineer')) return 'engineer';
-    if (lower.includes('admin')) return 'admin';
-  }
-
-  // Pathname fallback if page is specifically under a role section
-  if (typeof window !== 'undefined') {
-    const path = window.location.pathname;
-    if (path.startsWith('/finance')) return 'finance';
-    if (path.startsWith('/quality')) return 'qc';
-    if (path.startsWith('/users')) return 'admin';
-  }
-
-  return 'admin';
+/** The role's steps that have something to point at here; centred steps always stay. */
+function stepsOnScreen(steps: readonly TourStep[]): TourStep[] {
+  return steps.filter((step) => !step.selector || findTarget(step) !== null);
 }
 
-export function ProductTour({
-  role: propRole,
-}: {
-  role?: string | undefined;
-  roles?: string[] | undefined;
-  permissions?: string[] | undefined;
-}) {
+/**
+ * The first-visit tour. The Sidebar renders it with the signed-in person's
+ * home, worked out on the server from their roles, so the tour never guesses
+ * the role from the page it happens to open on.
+ */
+export function ProductTour({ home }: { home: string }) {
+  const tour = tourFor(home);
   const [mounted, setMounted] = useState(false);
   const [isActive, setIsActive] = useState(false);
-  const [activeRole, setActiveRole] = useState(() => {
-    if (propRole) return resolveUserRole(propRole);
-    if (typeof window !== 'undefined') {
-      const path = window.location.pathname;
-      if (path.startsWith('/finance')) return 'finance';
-      if (path.startsWith('/quality')) return 'qc';
-      if (path.startsWith('/users')) return 'admin';
-    }
-    return 'admin';
-  });
+  const [steps, setSteps] = useState<TourStep[]>([]);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
   const [popoverPos, setPopoverPos] = useState<{
@@ -321,55 +51,38 @@ export function ProductTour({
     setMounted(true);
   }, []);
 
-  // Determine active role once mounted
-  useEffect(() => {
-    if (!mounted) return;
-    const detected = resolveUserRole(propRole);
-    setActiveRole(detected);
-  }, [mounted, propRole]);
+  const start = useCallback(() => {
+    setSteps(stepsOnScreen(tour.steps));
+    setCurrentStepIndex(0);
+    setIsActive(true);
+  }, [tour]);
 
-  const steps = useMemo(() => {
-    return ROLE_STEPS[activeRole] ?? ROLE_STEPS.admin!;
-  }, [activeRole]);
-
-  // Auto-start tour ONCE per role on initial visit / login
+  // Starts once per home, on the first signed-in page after the tour changed.
   useEffect(() => {
     if (!mounted) return;
     try {
-      const storageKey = `ipms_product_tour_seen_${activeRole}_v2`;
-      const hasSeen = localStorage.getItem(storageKey);
-      if (!hasSeen) {
-        const timer = setTimeout(() => {
-          setIsActive(true);
-        }, 500);
-        return () => clearTimeout(timer);
-      }
+      if (localStorage.getItem(tourSeenKey(home))) return;
     } catch {
-      // Ignore localStorage access issues
+      // Storage blocked (private mode): show it; closing it just will not stick.
     }
-  }, [mounted, activeRole]);
+    const timer = setTimeout(start, 500);
+    return () => clearTimeout(timer);
+  }, [mounted, home, start]);
 
-  // Listen to manual restart events if triggered by user
+  // Anything on the page can replay it.
   useEffect(() => {
-    const handleStartTour = () => {
-      const detected = resolveUserRole(propRole);
-      setActiveRole(detected);
-      setCurrentStepIndex(0);
-      setIsActive(true);
-    };
-    window.addEventListener('ipms:start-product-tour', handleStartTour);
-    return () => window.removeEventListener('ipms:start-product-tour', handleStartTour);
-  }, [propRole]);
+    window.addEventListener('ipms:start-product-tour', start);
+    return () => window.removeEventListener('ipms:start-product-tour', start);
+  }, [start]);
 
   const closeTour = useCallback(() => {
     try {
-      const storageKey = `ipms_product_tour_seen_${activeRole}_v2`;
-      localStorage.setItem(storageKey, 'true');
+      localStorage.setItem(tourSeenKey(home), 'true');
     } catch {
       // Ignore
     }
     setIsActive(false);
-  }, [activeRole]);
+  }, [home]);
 
   // When step changes, scroll target element into view smoothly once
   useEffect(() => {
@@ -377,14 +90,7 @@ export function ProductTour({
     const step = steps[currentStepIndex];
     if (!step) return;
 
-    const selectors = step.selector.split(',').map((s) => s.trim());
-    for (const sel of selectors) {
-      const el = document.querySelector(sel);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        break;
-      }
-    }
+    findTarget(step)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [isActive, currentStepIndex, steps]);
 
   // Calculate target position and popover layout dynamically
@@ -394,18 +100,10 @@ export function ProductTour({
     const step = steps[currentStepIndex];
     if (!step) return;
 
-    let targetEl: Element | null = null;
-    const selectors = step.selector.split(',').map((s) => s.trim());
-    for (const sel of selectors) {
-      const el = document.querySelector(sel);
-      if (el) {
-        targetEl = el;
-        break;
-      }
-    }
+    const targetEl = findTarget(step);
 
     const popoverWidth = 330;
-    const popoverHeight = 160;
+    const popoverHeight = popoverRef.current?.offsetHeight ?? 180;
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
 
@@ -532,7 +230,7 @@ export function ProductTour({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isActive, currentStepIndex, steps.length, closeTour]);
 
-  if (!mounted || !isActive) return null;
+  if (!mounted || !isActive || steps.length === 0) return null;
 
   const currentStep = steps[currentStepIndex] ?? steps[0]!;
   const isFirst = currentStepIndex === 0;
@@ -546,7 +244,7 @@ export function ProductTour({
   const spotH = targetRect ? targetRect.height + spotlightPad * 2 : 0;
 
   const overlayContent = (
-    <aside className="product-tour-overlay" aria-label="Guided Tour" role="dialog" aria-modal="true">
+    <aside className="product-tour-overlay" aria-label={`${tour.label} tour`} role="dialog" aria-modal="true">
       {/* SVG Spotlight Cutout Backdrop */}
       <svg className="product-tour-svg-backdrop" width="100%" height="100%">
         <defs>
@@ -606,7 +304,10 @@ export function ProductTour({
         }
       >
         <header className="tour-popover-header">
-          <h3 className="tour-popover-title">{currentStep.title}</h3>
+          <div>
+            <p className="tour-popover-eyebrow">{tour.label}</p>
+            <h3 className="tour-popover-title">{currentStep.title}</h3>
+          </div>
           <button
             type="button"
             className="tour-close-btn"
@@ -629,11 +330,11 @@ export function ProductTour({
             className="tour-secondary-btn"
             onClick={isFirst ? closeTour : () => setCurrentStepIndex((prev) => prev - 1)}
           >
-            {isFirst ? 'End Tour' : 'Previous'}
+            {isFirst ? 'Skip tour' : 'Back'}
           </button>
 
           <span className="tour-step-counter">
-            {currentStepIndex + 1}/{steps.length}
+            {currentStepIndex + 1} of {steps.length}
           </span>
 
           <button
@@ -647,7 +348,7 @@ export function ProductTour({
               }
             }}
           >
-            {isLast ? 'Finish' : 'Next'}
+            {isLast ? 'Done' : 'Next'}
           </button>
         </footer>
       </div>
