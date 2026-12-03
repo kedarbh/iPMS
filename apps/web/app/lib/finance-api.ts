@@ -55,7 +55,13 @@ export type FinanceRequestDetail = FinanceRequest & {
   context?: DecisionContext;
 };
 export interface AdvanceView { advance: FinanceRequest; balance: AdvanceBalance | null; settlements: FinanceRequest[] }
-export interface RequestPage { items: FinanceRequest[]; total: number; page: number; limit: number }
+/**
+ * A list row. The service adds a few facts so a screen can show standing
+ * without reading each request: a paid advance's balance and settle-by day,
+ * and the VAT inside a settlement's or reimbursement's VAT bills.
+ */
+export type ListedRequest = FinanceRequest & { balance?: AdvanceBalance; settlementDueOn?: string; vatAmount?: string };
+export interface RequestPage { items: ListedRequest[]; total: number; page: number; limit: number }
 export interface ExpenseCategory { id: string; code: string; name: string; disabledAt: string | null; createdAt: string }
 export interface SpendRow {
   key: string; label: string; advancesPaid: string; applied: string; cashReturned: string; outstanding: string;

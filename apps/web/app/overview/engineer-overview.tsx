@@ -1,28 +1,35 @@
 import './overview.css';
-import { KIND_LABEL, STATUS_LABEL, formatMoney } from '../finance/model';
-import { getRequest, listRequests } from '../lib/finance-api';
+import { KIND_LABEL, STATUS_LABEL, formatAmount, formatMoney } from '../finance/model';
+import { listRequests, type ListedRequest } from '../lib/finance-api';
 import { getMyProfile } from '../lib/user-api';
 import { listWorkOrders } from '../lib/work-order-api';
 import { STATUS_TEXT, WORK_ORDERS_PATH, WORK_ORDER_TYPE_LABEL, dueText } from '../quality/work-orders/labels';
-import { engineerMoney, kathmanduToday, type AdvanceDetail, type EngineerMoney } from './engineer-money';
+import { advanceSplit, engineerMoney, kathmanduToday, type EngineerMoney } from './engineer-money';
 import { dayLabel, firstName, greeting, statusBreakdown, workOrderRef } from './model';
 import { CheckIcon, Kpi, SignInPage } from './parts';
 import { Sidebar, TopActions } from '../shell';
 
-/** Paid advances whose balance and settle-by day the dashboard reads, most recent first. */
-const ADVANCE_DETAILS = 6;
+/** The list's page size cap, and how many pages of paid advances the summary reads at most. */
+const PAGE = 100;
+const MAX_PAGES = 10;
 
-/** The engineer's own requests and the balance of each open advance; null when finance did not answer. */
+/** Every paid advance of the engineer's, open or closed, each with its balance; null when finance did not answer. */
+async function paidAdvances(): Promise<ListedRequest[] | null> {
+  const items: ListedRequest[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const result = await listRequests({ view: 'mine', kind: 'ADVANCE', status: 'PAID', limit: PAGE, page });
+    if (result.state !== 'ready') return null;
+    items.push(...result.data.items);
+    if (result.data.items.length < PAGE || items.length >= result.data.total) break;
+  }
+  return items;
+}
+
+/** The engineer's own requests and every paid advance with its balance; null when finance did not answer. */
 async function loadMoney(now: Date): Promise<EngineerMoney | null> {
-  const mine = await listRequests({ view: 'mine', limit: 100 });
-  if (mine.state !== 'ready') return null;
-  const paid = mine.data.items.filter((r) => r.kind === 'ADVANCE' && r.status === 'PAID').slice(0, ADVANCE_DETAILS);
-  const details = new Map<string, AdvanceDetail>();
-  await Promise.all(paid.map(async (r) => {
-    const detail = await getRequest(r.id);
-    if (detail.state === 'ready') details.set(r.id, { balance: detail.data.balance, settlementDueOn: detail.data.settlementDueOn });
-  }));
-  return engineerMoney(mine.data.items, details, kathmanduToday(now));
+  const [mine, paid] = await Promise.all([listRequests({ view: 'mine', limit: PAGE }), paidAdvances()]);
+  if (mine.state !== 'ready' || !paid) return null;
+  return engineerMoney(mine.data.items, paid, kathmanduToday(now));
 }
 
 /** A field engineer's home: their own work orders, rework first, then the money they hold. The API already narrows every read to what is assigned to them. */
@@ -130,29 +137,52 @@ export async function EngineerOverview({ canViewFinance }: { canViewFinance: boo
   );
 }
 
-/** Cash the engineer holds, when each advance must be settled, and requests still moving. */
+/** Where every advance paid to the engineer went, then the advances still to settle and requests sent back. */
 function MoneyPanel({ money }: { money: EngineerMoney | null }) {
   if (!money) {
     return (
       <section className="ov-card ov-panel" id="my-money">
-        <header className="ov-panel-head"><div><h2>Your money</h2></div></header>
+        <header className="ov-panel-head"><div><h2>Advances and settlements</h2></div></header>
         <p className="ov-note">Finance did not answer, so your advances cannot be shown. <a className="ov-link" href="/finance">Open finance</a></p>
       </section>
     );
   }
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const s = money.summary;
+  const split = advanceSplit(s);
+  const share = (key: string) => split.find((p) => p.key === key)?.share ?? 0;
+  const open = money.advances.length;
+  const others = money.inApproval.count - s.inReview.count;
+  const moving = [
+    s.inReview.count > 0 ? `${plural(s.inReview.count, 'settlement')} worth ${formatMoney(s.inReview.amount)} in approval` : null,
+    others > 0 ? `${plural(others, 'other request')} in approval` : null,
+    money.drafts > 0 ? `${plural(money.drafts, 'draft')} not sent` : null,
+  ].filter(Boolean);
   return (
     <section className="ov-card ov-panel" id="my-money">
       <header className="ov-panel-head">
-        <div><h2>Your money</h2><p>Advances you hold, overdue first, and requests still in approval</p></div>
+        <div><h2>Advances and settlements</h2><p>Every advance paid to you and where the money went</p></div>
         <a className="ov-link" href="/finance">All my requests <span aria-hidden="true">→</span></a>
       </header>
-      <section className="ov-kpis ov-kpis-4" aria-label="Your money">
-        <Kpi label="Cash with you" value={formatMoney(money.cashWithYou)} unit="" note={plural(money.advances.length, 'open advance')} />
-        <Kpi label="Overdue to settle" value={String(money.overdue)} unit={money.overdue === 1 ? 'advance' : 'advances'} note={money.overdue > 0 ? 'Settle or return the cash' : 'Nothing overdue'} tone={money.overdue > 0 ? 'red' : 'green'} />
-        <Kpi label="In approval" value={String(money.inApproval.count)} unit="requests" note={money.inApproval.count > 0 ? formatMoney(money.inApproval.amount) : 'Nothing waiting'} />
-        <Kpi label="Sent back to you" value={String(money.returned.length)} unit="requests" note={money.returned.length > 0 ? 'Fix and resubmit' : money.drafts > 0 ? `${plural(money.drafts, 'draft')} not sent` : 'Nothing returned'} tone={money.returned.length > 0 ? 'amber' : 'green'} />
+      <section className="ov-kpis ov-kpis-4" aria-label="Your advances">
+        <Kpi label="Advances received" lead="NPR" value={formatAmount(s.received)} unit="" note={s.count === 0 ? 'None paid yet' : `${plural(s.count, 'advance')}, ${open} open`} />
+        <Kpi label="Settled with bills" lead="NPR" value={formatAmount(s.settled)} unit="" note={s.count === 0 ? 'Nothing settled' : `${share('settled')}% of advances`} />
+        <Kpi label="Returned in cash" lead="NPR" value={formatAmount(s.returned)} unit="" note={s.count === 0 ? 'Nothing returned' : `${share('returned')}% of advances`} />
+        <Kpi label="Still with you" lead="NPR" value={formatAmount(s.withYou)} unit=""
+          note={money.overdue > 0 ? `${formatMoney(s.overdue)} overdue` : open > 0 ? `${plural(open, 'advance')} to settle, none overdue` : 'Nothing to settle'}
+          tone={money.overdue > 0 ? 'red' : open > 0 ? 'muted' : 'green'} />
       </section>
+      {split.length > 0 ? (
+        <div className="ov-split">
+          <div className="ov-stack" role="img" aria-label={split.map((p) => `${p.label} ${p.share}%`).join(', ')}>
+            {split.map((p) => <i key={p.key} className={p.tone} style={{ width: `${p.share}%` }} title={`${p.label}: ${formatMoney(p.amount)}`} />)}
+          </div>
+          <ul className="ov-split-key">
+            {split.map((p) => <li key={p.key}><i className={p.tone} aria-hidden="true" />{p.label}<b>{p.share}%</b></li>)}
+          </ul>
+        </div>
+      ) : null}
+      {moving.length > 0 ? <p className="ov-note">{moving.join(' · ')}.</p> : null}
       <ul className="mg-queue">
         {money.returned.map((r) => (
           <li key={r.id}>
