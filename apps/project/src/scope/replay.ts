@@ -1,4 +1,4 @@
-import { STREAMS, type EventBus } from '@ipms/events';
+import { STREAMS, type DedupeStore, type EventBus } from '@ipms/events';
 import { createLogger } from '@ipms/observability';
 import type { PrismaClient } from '@prisma-clients/project';
 import type { UserScopeRepository } from './user-scope.repository.js';
@@ -9,22 +9,15 @@ const log = createLogger('project');
 export const WATERMARK = 'user_scope';
 
 /**
- * Clears this consumer's deduplication namespace.
+ * The part of the consumer's `DedupeStore` a replay needs.
  *
  * Deleting the durable makes JetStream redeliver from the start, but
  * `DurableConsumer` checks the dedupe store before dispatching and the store
  * outlives the process -- Redis is a separate container with a 24h TTL. So
- * without this, every replayed event is dropped as a duplicate and a rebuilt
- * projection is never actually rebuilt: the replay reports success and changes
- * nothing.
- *
- * The distinction the dedupe store cannot make on its own is between "this
- * message arrived twice" and "we deliberately asked for all of it again". Only
- * the caller knows which, so the caller clears it.
+ * the store must be cleared first, or every replayed event is dropped as a
+ * duplicate and the rebuild reports success while changing nothing.
  */
-export interface DedupeReset {
-  clear(): Promise<void>;
-}
+export type DedupeReset = Pick<DedupeStore, 'clear'>;
 
 /**
  * Rebuilds the scope projection when it has been lost.

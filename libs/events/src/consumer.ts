@@ -14,6 +14,8 @@ const MAX_DELIVERIES = 5;
 
 export class DurableConsumer {
   private readonly handlers = new Map<string, Handler<never>>();
+  /** durable name -> the one subject it filters on. */
+  private readonly durables = new Map<string, string>();
   private running = true;
 
   constructor(
@@ -21,8 +23,23 @@ export class DurableConsumer {
     private readonly dedupe: DedupeStore,
   ) {}
 
+  /**
+   * Delivers `subject` to `handler` through the durable `durable`.
+   *
+   * A JetStream durable carries a single filter subject, so one durable cannot
+   * serve two subjects. Registering it for a second subject used to succeed
+   * silently and deliver nothing for that subject; it now throws, both when the
+   * clash is within this process and when the durable already exists on the
+   * broker with a different filter (for example after a code change).
+   */
   async subscribe<T>(subject: string, durable: string, handler: Handler<T>): Promise<void> {
-    this.handlers.set(subject, handler as Handler<never>);
+    const claimed = this.durables.get(durable);
+    if (claimed !== undefined && claimed !== subject) {
+      throw new Error(
+        `durable "${durable}" is already subscribed to "${claimed}" and cannot also take "${subject}": ` +
+        'a JetStream durable has one filter subject, so give each subject its own durable',
+      );
+    }
 
     const jsm = this.bus.manager();
     const streamName = await jsm.streams.find(subject);
@@ -32,9 +49,20 @@ export class DurableConsumer {
       deliver_policy: DeliverPolicy.All,
       filter_subject: subject,
       max_deliver: MAX_DELIVERIES,
-    }).catch((err: unknown) => {
+    }).catch(async (err: unknown) => {
       if (!String(err).includes('consumer already exists')) throw err;
+      const { config } = await jsm.consumers.info(streamName, durable);
+      const filters = config.filter_subjects?.length ? config.filter_subjects : [config.filter_subject ?? ''];
+      if (filters.length !== 1 || filters[0] !== subject) {
+        throw new Error(
+          `durable "${durable}" already exists on stream "${streamName}" filtering ` +
+          `${JSON.stringify(filters)}, not "${subject}". Delete the durable or use a new name.`,
+        );
+      }
     });
+
+    this.durables.set(durable, subject);
+    this.handlers.set(subject, handler as Handler<never>);
 
     const consumer = await this.bus.jetstream().consumers.get(streamName, durable);
     const messages = await consumer.consume();
