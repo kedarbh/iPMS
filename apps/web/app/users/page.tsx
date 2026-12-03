@@ -25,13 +25,15 @@ export default async function UsersPage({
   searchParams: Promise<{ search?: string; status?: string; role?: string; page?: string }>;
 }) {
   const params = await searchParams;
+  // A blank search (an empty topbar submit sends `search=`) means no search; iam rejects an empty one.
+  const search = params.search?.trim() || undefined;
   const status = (['ACTIVE', 'INACTIVE', 'ALL'].includes(params.status ?? '')
     ? params.status
     : 'ALL') as UserStatusFilterValue;
 
   const [users, viewer] = await Promise.all([
     listUsers({
-      search: params.search,
+      search,
       status,
       role: params.role,
       page: params.page === undefined ? undefined : Number(params.page),
@@ -66,7 +68,7 @@ export default async function UsersPage({
   /** Preserves the active filters when paging, so page 2 is page 2 of the same view. */
   const pageHref = (target: number): string => {
     const query = new URLSearchParams();
-    if (params.search) query.set('search', params.search);
+    if (search) query.set('search', search);
     if (status !== 'ALL') query.set('status', status);
     if (params.role) query.set('role', params.role);
     query.set('page', String(target));
@@ -76,7 +78,7 @@ export default async function UsersPage({
   /** A status tab keeps the search and role, but starts again at page 1. */
   const tabHref = (value: UserStatusFilterValue, withSearch = true): string => {
     const query = new URLSearchParams();
-    if (withSearch && params.search) query.set('search', params.search);
+    if (withSearch && search) query.set('search', search);
     if (value !== 'ALL') query.set('status', value);
     if (params.role) query.set('role', params.role);
     const qs = query.toString();
@@ -105,9 +107,9 @@ export default async function UsersPage({
                 </a>
               ))}
             </nav>
-            {params.search ? (
-              <a className="chip chip-clear" href={tabHref(status, false)} aria-label={`Clear search for ${params.search}`}>
-                “{params.search}” <span aria-hidden="true">×</span>
+            {search ? (
+              <a className="chip chip-clear" href={tabHref(status, false)} aria-label={`Clear search for ${search}`}>
+                “{search}” <span aria-hidden="true">×</span>
               </a>
             ) : null}
             <span className="users-count">{total} {total === 1 ? 'user' : 'users'}</span>

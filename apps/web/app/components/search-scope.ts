@@ -15,7 +15,7 @@ export interface SearchScope {
 }
 
 const WORK_ORDERS: SearchScope = {
-  action: '/quality/work-orders', field: 'q', placeholder: 'Search work orders…', keep: ['view', 'status', 'projectId', 'workOrderType'],
+  action: '/quality/work-orders', field: 'q', placeholder: 'Search work orders…', keep: ['filter', 'projectId', 'type', 'mine'],
 };
 
 const SCOPES: readonly { prefix: string; scope: SearchScope }[] = [
@@ -23,7 +23,8 @@ const SCOPES: readonly { prefix: string; scope: SearchScope }[] = [
   { prefix: '/quality/templates', scope: { action: '/quality/templates', field: 'q', placeholder: 'Search checklists…', keep: ['tab', 'category'] } },
   { prefix: '/users', scope: { action: '/users', field: 'search', placeholder: 'Search users…', keep: ['status', 'role'] } },
   { prefix: '/projects', scope: { action: '/projects', field: 'q', placeholder: 'Search projects…', keep: [] } },
-  { prefix: '/finance', scope: { action: '/finance', field: 'q', placeholder: 'Search finance requests…', keep: ['view', 'status', 'kind'] } },
+  // The Finance home is an overview with no search of its own; requests are searched on History, which reads `q`.
+  { prefix: '/finance', scope: { action: '/finance/history', field: 'q', placeholder: 'Search finance requests…', keep: ['filter', 'view', 'status', 'kind'] } },
 ];
 
 export function searchScope(pathname: string): SearchScope {

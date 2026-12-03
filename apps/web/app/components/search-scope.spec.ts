@@ -11,8 +11,10 @@ describe('searchScope', () => {
     ['/quality/templates/t-1/draft', '/quality/templates', 'q'],
     ['/quality/work-orders', '/quality/work-orders', 'q'],
     ['/quality/work-orders/w-1', '/quality/work-orders', 'q'],
-    ['/finance', '/finance', 'q'],
-    ['/finance/requests/r-1', '/finance', 'q'],
+    ['/finance', '/finance/history', 'q'],
+    ['/finance/queue', '/finance/history', 'q'],
+    ['/finance/history', '/finance/history', 'q'],
+    ['/finance/requests/r-1', '/finance/history', 'q'],
   ])('%s searches %s by ?%s', (pathname, action, field) => {
     expect(searchScope(pathname)).toMatchObject({ action, field });
   });
@@ -29,7 +31,11 @@ describe('searchScope', () => {
     expect(searchScope('/quality/templates').keep).toEqual(['tab', 'category']);
   });
 
-  it('keeps the finance tab and filters so a search stays inside the viewed tab', () => {
-    expect(searchScope('/finance').keep).toEqual(['view', 'status', 'kind']);
+  it('keeps the finance history pill and filters so a search stays inside the viewed pill', () => {
+    expect(searchScope('/finance/history').keep).toEqual(['filter', 'view', 'status', 'kind']);
+  });
+
+  it('keeps the work-order queue filters the queue page actually reads', () => {
+    expect(searchScope('/quality/work-orders').keep).toEqual(['filter', 'projectId', 'type', 'mine']);
   });
 });
