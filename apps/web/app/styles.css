@@ -1596,6 +1596,8 @@ button:focus-visible,
 /* QC review console */
 .review-console-header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; padding-bottom:16px; border-bottom:1px solid var(--line); }
 .review-console-header .panel-title { margin:8px 0 0; font-size:17px; }
+.review-partial-note { margin:10px 0 0; max-width:620px; color:var(--muted); font-size:12px; line-height:1.55; }
+.review-partial-note .badge { margin-right:4px; }
 .review-tally { display:flex; gap:8px; margin:0; padding:0; list-style:none; }
 .review-tally li { display:flex; align-items:baseline; gap:6px; padding:6px 12px; border-radius:6px; font-size:12px; font-weight:600; background:#eef1f5; color:#738095; }
 .review-tally li b { font-size:16px; }

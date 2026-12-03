@@ -22,6 +22,7 @@ export function VersionView({ sections }: { sections: ChecklistSection[] }) {
                     {photos ? <span className="badge blue">{photos}</span> : null}
                     {videos ? <span className="badge blue">{videos}</span> : null}
                     {item.allowsNa ? <span className="badge slate">N/A allowed</span> : null}
+                    {item.allowsPartial ? <span className="badge slate">Partial submission</span> : null}
                     {item.isRequired ? null : <span className="badge amber">Optional</span>}
                   </div>
                   {item.guidanceText ? <p className="subtle">{item.guidanceText}</p> : null}

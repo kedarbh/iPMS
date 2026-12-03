@@ -16,6 +16,7 @@ export const COLUMNS = [
   { key: 'maxVideos', header: 'Max Videos', width: 12 },
   { key: 'allowNa', header: 'Allow N/A', width: 11 },
   { key: 'required', header: 'Required', width: 11 },
+  { key: 'allowPartial', header: 'Partial Submission', width: 18 },
   { key: 'guidance', header: 'Guidance', width: 50 },
 ] as const;
 

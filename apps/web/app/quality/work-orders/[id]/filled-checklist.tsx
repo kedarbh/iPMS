@@ -2,6 +2,7 @@ import type { ChecklistSection, ItemResponse, ReviewResult, SubmissionDetail, Ve
 import { formatDateTime } from '../labels';
 import { Evidence } from './evidence';
 import type { EvidenceFile } from './evidence-model';
+import { partialSummary } from './partial-model';
 
 type Response = SubmissionDetail['responses'][number];
 
@@ -47,6 +48,7 @@ export function FilledChecklist({ submission, sections, name, evidence }: {
   evidence: Map<string, EvidenceFile[]>;
 }) {
   const status = SUBMISSION_STATUS[submission.status];
+  const partial = partialSummary(submission);
   const byItem = new Map(submission.responses.map((response) => [response.itemId, response]));
   const groups: { key: string; title: string | null; responses: Response[] }[] = sections
     ? sections
@@ -63,6 +65,7 @@ export function FilledChecklist({ submission, sections, name, evidence }: {
       <dl className="filled-head">
         <div><dt>Attempt</dt><dd>{submission.attemptNo}</dd></div>
         <div><dt>Status</dt><dd><span className={`state ${status.tone}`}>{status.label}</span></dd></div>
+        {partial ? <div><dt>Scope</dt><dd>{partial}</dd></div> : null}
         <div><dt>Submitted</dt><dd>{formatDateTime(submission.submittedAt)} · {name(submission.submittedBy)}</dd></div>
         {submission.overallVerdict ? <div><dt>Overall</dt><dd><span className={`state ${VERDICT[submission.overallVerdict].tone}`}>{VERDICT[submission.overallVerdict].label}</span></dd></div> : null}
         {submission.reviewComment ? <div><dt>QC comment</dt><dd>{submission.reviewComment}</dd></div> : null}

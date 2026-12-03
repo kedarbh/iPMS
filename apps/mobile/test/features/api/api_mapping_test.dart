@@ -50,6 +50,32 @@ void main() {
   });
 
   group('TaskChecklist.fromJson', () {
+    test('reads which items allow partial submission and which QC already approved', () {
+      final checklist = TaskChecklist.fromJson({
+        'task': {'id': 'w-1', 'projectId': 'p-1', 'siteId': 's-1'},
+        'template': {'id': 't-1', 'name': 'Tower QC'},
+        'version': {
+          'id': 'v-1',
+          'version': 1,
+          'sections': [
+            {
+              'number': '1',
+              'title': 'Civil',
+              'order': 0,
+              'items': [
+                {'id': 'i-1', 'number': '1.1', 'requirementText': 'Foundation', 'order': 0, 'allowsPartial': true},
+                {'id': 'i-2', 'number': '1.2', 'requirementText': 'Antenna', 'order': 1},
+              ],
+            },
+          ],
+        },
+        'approvedItemIds': ['i-1'],
+      });
+      expect(checklist.items.map((i) => i.allowsPartial), [true, false]);
+      expect(checklist.allowsPartial, isTrue);
+      expect(checklist.approvedItemIds, {'i-1'});
+    });
+
     test('flattens sections and items in their template order', () {
       final checklist = TaskChecklist.fromJson({
         'task': {'id': 'w-1', 'projectId': 'p-1', 'siteId': 's-1'},

@@ -120,11 +120,20 @@ describe('values', () => {
     expect(parsed.document!.sections[0]!.items[1]).toMatchObject({ responseType: 'SELECT', selectOptions: ['Pole', 'Wall'], allowsNa: true });
   });
 
+  it('reads the Partial Submission column', async () => {
+    const parsed = await parseWorkbook(await workbookOf([
+      ['1', 'EHS', '1.1', 'Foundation', 'Yes'],
+      ['', '', '1.2', 'Antenna', ''],
+    ], ['Section No', 'Section Title', 'Item No', 'Requirement', 'Partial Submission']));
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.document!.sections[0]!.items.map((item) => item.allowsPartial)).toEqual([true, false]);
+  });
+
   it('takes defaults when optional columns are absent', async () => {
     const parsed = await parseWorkbook(await workbookOf([['1', 'EHS', '1.1', 'PPE']]));
     expect(parsed.document!.sections[0]!.items[0]).toEqual({
       number: '1.1', requirementText: 'PPE', severity: 'NORMAL', responseType: 'RESULT_ONLY',
-      selectOptions: [], minPhotos: 0, maxPhotos: 0, minVideos: 0, maxVideos: 0, allowsNa: false, isRequired: true,
+      selectOptions: [], minPhotos: 0, maxPhotos: 0, minVideos: 0, maxVideos: 0, allowsNa: false, allowsPartial: false, isRequired: true,
     });
   });
 

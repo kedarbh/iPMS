@@ -11,9 +11,9 @@ const ORDER = { id: TASK_ID, projectId: 'p-1', siteId: 's-1', assigneeId: 'u-eng
 const TEMPLATE = { id: 'tpl-1', code: 'AI-RRU', disabledAt: null as Date | null };
 const VERSION = { id: 'v-1', version: 2, sections: [] };
 
-function setup(order: typeof ORDER | null, tree: unknown = { template: TEMPLATE, version: VERSION }) {
-  const prisma = { db: { workOrder: { findUnique: vi.fn().mockResolvedValue(order) } } };
-  const queries = { currentTree: vi.fn().mockResolvedValue(tree) };
+function setup(order: typeof ORDER | null, tree: unknown = { template: TEMPLATE, version: VERSION }, parts: { templateVersion: number; responses: { itemId: string }[] }[] = []) {
+  const prisma = { db: { workOrder: { findUnique: vi.fn().mockResolvedValue(order) }, submission: { findMany: vi.fn().mockResolvedValue(parts) } } };
+  const queries = { currentTree: vi.fn().mockResolvedValue(tree), getVersion: vi.fn().mockResolvedValue({ template: TEMPLATE, version: { ...VERSION, version: 1 } }) };
   const controller = new TaskChecklistController(prisma as unknown as PrismaService, queries as unknown as TemplateQueries);
   const call = (user: { id: string; permissions: string[] }) => controller.checklist(TASK_ID, { user } as never);
   return { queries, call };
@@ -22,8 +22,15 @@ function setup(order: typeof ORDER | null, tree: unknown = { template: TEMPLATE,
 describe('GET /qc/tasks/:taskId/checklist', () => {
   it('gives the assignee the current published version', async () => {
     const { call, queries } = setup(ORDER);
-    await expect(call(ENGINEER)).resolves.toEqual({ task: { id: TASK_ID, projectId: 'p-1', siteId: 's-1' }, template: TEMPLATE, version: VERSION });
+    await expect(call(ENGINEER)).resolves.toEqual({ task: { id: TASK_ID, projectId: 'p-1', siteId: 's-1' }, template: TEMPLATE, version: VERSION, approvedItemIds: [] });
     expect(queries.currentTree).toHaveBeenCalledWith('tpl-1');
+  });
+
+  it('keeps a part-approved work order on the version its approved items were made on, and lists them', async () => {
+    const { call, queries } = setup(ORDER, undefined, [{ templateVersion: 1, responses: [{ itemId: 'i-1' }] }, { templateVersion: 1, responses: [{ itemId: 'i-2' }] }]);
+    await expect(call(ENGINEER)).resolves.toMatchObject({ version: { version: 1 }, approvedItemIds: ['i-1', 'i-2'] });
+    expect(queries.getVersion).toHaveBeenCalledWith('tpl-1', 1);
+    expect(queries.currentTree).not.toHaveBeenCalled();
   });
 
   it('lets a holder of qc_template.view preview it', async () => {

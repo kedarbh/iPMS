@@ -6,6 +6,7 @@ import type { ChecklistSection, ReviewResult, SubmissionDetail } from '../../../
 import { reviewSubmissionAction } from '../actions';
 import { Evidence } from './evidence';
 import type { EvidenceFile } from './evidence-model';
+import { partialSummary } from './partial-model';
 
 interface ReviewConsoleProps {
   submission: SubmissionDetail;
@@ -103,6 +104,8 @@ export function ReviewConsole({
     if (result in counts) counts[result as keyof typeof counts] += 1;
   }
 
+  const partial = partialSummary(submission);
+
   const payloadReviews = submission.responses.map((response: SubmissionDetail['responses'][number]) => ({
     itemId: response.itemId,
     result: reviews[response.itemId]?.result ?? 'APPROVED',
@@ -114,10 +117,11 @@ export function ReviewConsole({
       <div className="review-console-header">
         <div>
           <span className="badge amber">QC inspection</span>
-          <h2 className="panel-title">Review submission #{submission.attemptNo}</h2>
+          <h2 className="panel-title">Review {submission.isPartial ? 'partial ' : ''}submission #{submission.attemptNo}</h2>
           <p className="subtle">
             Check the photo proof for each requirement. Items are approved by default; reject any that need rework.
           </p>
+          {partial ? <p className="review-partial-note"><span className="badge blue">Partial</span> {partial} Approving keeps the work order open until the rest is approved.</p> : null}
         </div>
         <ul className="review-tally" aria-label="Review summary">
           <li className="green"><b>{counts.APPROVED}</b> Approved</li>
@@ -261,9 +265,9 @@ export function ReviewConsole({
                 className="primary-button qc-approve-btn"
                 onClick={() => setDecision('APPROVE')}
                 disabled={isPending || hasRejectedItem}
-                title={hasRejectedItem ? 'Cannot approve when items are rejected' : 'Pass and mark work order completed'}
+                title={hasRejectedItem ? 'Cannot approve when items are rejected' : submission.isPartial ? 'Approve these items; the rest of the checklist stays open' : 'Pass and mark work order completed'}
               >
-                Approve work order
+                {submission.isPartial ? 'Approve these items' : 'Approve work order'}
               </button>
             ) : null}
           </div>

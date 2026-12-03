@@ -140,7 +140,8 @@ class TaskRepository {
     }
   }
 
-  /// Submits the filled-in checklist for review. [idempotencyKey] must stay
+  /// Submits the filled-in checklist for review. With [partial], only the
+  /// items in [responses] go, and the rest of the checklist stays open. [idempotencyKey] must stay
   /// the same across retries of one submission so a resend is not a second
   /// attempt.
   Future<Map<String, dynamic>> submitChecklist({
@@ -150,6 +151,7 @@ class TaskRepository {
     required String deviceId,
     double? latitude,
     double? longitude,
+    bool partial = false,
   }) async {
     try {
       final response = await apiClient.dio.post<Map<String, dynamic>>(
@@ -166,6 +168,8 @@ class TaskRepository {
             'longitude': longitude,
           },
           'responses': responses.map((r) => r.toJson()).toList(),
+          // Only some of the checklist, for review before the rest is done.
+          if (partial) 'partial': true,
         },
       );
       return response.data ?? const {};

@@ -20,8 +20,8 @@ describe('fromSections / toDocument', () => {
     expect(toDocument(state)).toEqual({
       sections: [
         { number: '1', title: 'EHS', items: [
-          { number: '1.1', requirementText: 'PPE', severity: 'CRITICAL', responseType: 'RESULT_ONLY', selectOptions: [], minPhotos: 1, maxPhotos: 3, minVideos: 0, maxVideos: 0, allowsNa: false, isRequired: true, guidanceText: 'Helmet' },
-          { number: '1.2', requirementText: 'Mount', severity: 'NORMAL', responseType: 'SELECT', selectOptions: ['Pole', 'Wall'], minPhotos: 0, maxPhotos: 0, minVideos: 0, maxVideos: 0, allowsNa: false, isRequired: true },
+          { number: '1.1', requirementText: 'PPE', severity: 'CRITICAL', responseType: 'RESULT_ONLY', selectOptions: [], minPhotos: 1, maxPhotos: 3, minVideos: 0, maxVideos: 0, allowsNa: false, allowsPartial: false, isRequired: true, guidanceText: 'Helmet' },
+          { number: '1.2', requirementText: 'Mount', severity: 'NORMAL', responseType: 'SELECT', selectOptions: ['Pole', 'Wall'], minPhotos: 0, maxPhotos: 0, minVideos: 0, maxVideos: 0, allowsNa: false, allowsPartial: false, isRequired: true },
         ] },
         { number: '2', title: 'Antenna', items: [] },
       ],

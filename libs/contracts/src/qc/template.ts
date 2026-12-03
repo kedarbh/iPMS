@@ -25,6 +25,8 @@ export const TemplateItemInputSchema = z.object({
   minVideos: z.number().int().min(0).max(5).default(0),
   maxVideos: z.number().int().min(0).max(5).default(0),
   allowsNa: z.boolean().default(false),
+  /** May go to QC in a partial submission, before the rest of the checklist is done. */
+  allowsPartial: z.boolean().default(false),
   isRequired: z.boolean().default(true),
   guidanceText: z.string().trim().max(2000).optional(),
 }).strip();

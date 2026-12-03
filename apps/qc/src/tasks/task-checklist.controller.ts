@@ -27,10 +27,19 @@ export class TaskChecklistController {
     if (order.assigneeId !== req.user.id && !req.user.permissions.includes('qc_template.view')) {
       throw new ForbiddenException('This work order is not assigned to you');
     }
-    const current = await this.queries.currentTree(order.templateId);
+    // Items QC approved from partial submissions are done. The rest is finished on the version those were made on.
+    const parts = await this.db.submission.findMany({
+      where: { taskId: order.id, status: 'APPROVED', isPartial: true },
+      select: { templateVersion: true, responses: { select: { itemId: true } } },
+      orderBy: { attemptNo: 'asc' },
+    });
+    const approvedItemIds = [...new Set(parts.flatMap((part) => part.responses.map((response) => response.itemId)))];
+    const current = parts[0]
+      ? await this.queries.getVersion(order.templateId, parts[0].templateVersion)
+      : await this.queries.currentTree(order.templateId);
     if (!current) throw new NotFoundException('The checklist assigned to this work order no longer exists');
     if (current.template.disabledAt) throw new ConflictException('This checklist has been disabled');
     if (!current.version) throw new ConflictException('This checklist has not been published yet');
-    return { task: { id: order.id, projectId: order.projectId, siteId: order.siteId }, template: current.template, version: current.version };
+    return { task: { id: order.id, projectId: order.projectId, siteId: order.siteId }, template: current.template, version: current.version, approvedItemIds };
   }
 }

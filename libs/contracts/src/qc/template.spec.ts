@@ -16,7 +16,7 @@ describe('TemplateDocumentSchema — save rules', () => {
     const parsed = TemplateDocumentSchema.parse(doc());
     expect(parsed.sections[0]!.items[0]).toEqual({
       number: '1.1', requirementText: 'PPE worn', severity: 'NORMAL', responseType: 'RESULT_ONLY',
-      selectOptions: [], minPhotos: 0, maxPhotos: 0, minVideos: 0, maxVideos: 0, allowsNa: false, isRequired: true,
+      selectOptions: [], minPhotos: 0, maxPhotos: 0, minVideos: 0, maxVideos: 0, allowsNa: false, allowsPartial: false, isRequired: true,
     });
   });
 
