@@ -236,3 +236,17 @@
 .qc-library li { grid-template-columns: 0 1fr auto 0; }
 .qc-library small { margin-left: 8px; color: var(--ov-text); font-size: 12px; }
 .mg-main p .ov-tag { margin-right: 0; }
+
+/* Engineer home: advances and settlements. A unit set small before an amount, then where the money went. */
+.ov-kpi-value em { font-style: normal; color: var(--ov-text); font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+.ov-split { margin: 6px 0 14px; padding: 14px 16px; border-radius: 10px; background: #f8fafc; }
+.ov-split .ov-stack { height: 10px; background: #e6ebf2; }
+.ov-split-key { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 12.5px; color: var(--ov-text); }
+.ov-split-key li { display: inline-flex; align-items: center; gap: 7px; }
+.ov-split-key i { width: 10px; height: 10px; border-radius: 3px; }
+.ov-split-key b { color: var(--ov-ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  .ov-split { padding: 12px; }
+  .ov-split-key { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .ov-split-key b { margin-left: auto; }
+}

@@ -3,13 +3,14 @@ import { StatePage } from '../shell';
 
 /** Pieces shared by the QC and field engineer homes, which show no money. */
 
-export function Kpi({ label, value, unit, note, tone = 'muted' }: {
-  label: string; value: string; unit: string; note: string; tone?: 'muted' | 'green' | 'amber' | 'red';
+/** `lead` is a unit set small before the figure (NPR), so a long amount still fits a phone cell. */
+export function Kpi({ label, value, unit, note, tone = 'muted', lead }: {
+  label: string; value: string; unit: string; note: string; tone?: 'muted' | 'green' | 'amber' | 'red'; lead?: string;
 }) {
   return (
     <article className="ov-card ov-kpi">
       <p className="ov-kpi-label">{label}</p>
-      <p className="ov-kpi-value"><strong>{value}</strong><span>{unit}</span></p>
+      <p className="ov-kpi-value">{lead ? <em>{lead}</em> : null}<strong>{value}</strong><span>{unit}</span></p>
       <p className={`ov-kpi-note ${tone}`}>{note}</p>
     </article>
   );

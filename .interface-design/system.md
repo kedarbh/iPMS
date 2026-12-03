@@ -68,6 +68,11 @@ These are the working decisions behind the role dashboards in `apps/web/app/over
 - Plain progress bars (milestones in progress, regional delivery) use the accent. Green is for done.
 - Below 700px, two-column page grids stack into one column.
 
+## Engineer home: advances and settlements
+- The money panel opens with where every paid advance went, as a tally that adds up: received = settled with bills + returned in cash + still with you. Amounts carry the unit small before the figure (`Kpi` `lead`).
+- Under it, one tinted strip holds a split bar: settled green, returned slate, with you and not yet due blue, with you and overdue red. Its key is text inks with whole-percent shares that add up to 100.
+- Settlements still in approval are one sentence in an `.ov-note`, because they do not move the balance until finance settles them. The queue of advances to settle and requests sent back follows.
+
 ## Money in tables
 - A table of amounts names the unit once ("All amounts in NPR") and the cells show the figure only, with Indian grouping and two decimals (`formatAmount`). Single amounts in prose or lists keep `formatMoney` ("NPR 45,000.00").
 - Zeros are greyed so the columns that carry money stand out. The row label wraps; figures never do.
