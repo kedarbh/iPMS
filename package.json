@@ -28,6 +28,7 @@
   "pnpm": {
     "overrides": {
       "next": ">=16.4.1",
+      "cross-spawn": "^7.1.2",
       "follow-redirects": ">=1.16.2",
       "vite": ">=8.3.3",
       "zod": ">=4.6.6",
