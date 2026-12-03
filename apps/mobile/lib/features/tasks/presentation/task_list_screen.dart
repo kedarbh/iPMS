@@ -110,9 +110,8 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          user?.roleLabel != null
-                                              ? '${user!.roleLabel} • Field Ops'
-                                              : 'Field Operations',
+                                          // The person's own role, not a field-team label for everyone.
+                                          user?.roleLabel ?? 'Axiom',
                                           style: AppTypography.caption,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,

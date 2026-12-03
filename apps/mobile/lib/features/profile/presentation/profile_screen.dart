@@ -206,14 +206,13 @@ class ProfileScreen extends ConsumerWidget {
 
             // User Identity & Role
             Text(
-              user?.displayName ?? user?.email ?? 'Field Staff',
+              user?.displayName ?? user?.email ?? 'Your account',
               style: AppTypography.headingMedium,
             ),
             const SizedBox(height: 4),
             Text(
-              user?.roleLabel != null
-                  ? '${user!.roleLabel} • Field Operations'
-                  : 'Field Engineer • Telecom & Civil',
+              // The person's own role; no field-team label for someone who is not in the field.
+              user?.roleLabel ?? 'No role assigned',
               style: AppTypography.bodySmall,
             ),
             const SizedBox(height: 24),

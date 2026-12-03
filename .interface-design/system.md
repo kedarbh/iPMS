@@ -79,3 +79,9 @@ These are the working decisions behind the role dashboards in `apps/web/app/over
 - In a tally cell the unit is set small before the figure, so long amounts still fit a phone cell.
 - A wide report table (the spend report) is ruled on every side inside its own bordered, scrollable box. Figure columns have a 132px floor, which fits crore-scale amounts like 12,34,56,789.00, and never wrap. A bigger number widens its column, and the table scrolls sideways. The label column wraps up to 280px and stays pinned while the figures scroll. A soft shade on the right edge shows that more columns are off-screen.
 
+
+## First-visit tour
+- The tour is written per home (`components/product-tour-steps.ts`), and the Sidebar renders it with the home worked out on the server. It never guesses the role from the page it opens on.
+- Each role hears only about its own work: no money in the field engineer's tour, no checklists in finance's. The phone app (`mobile_product_tour.dart`) follows the same split.
+- A step points at a sidebar link or a panel on the home. When that target is missing (another page, a phone, a permission that hides the link) the step is skipped, not shown floating.
+- The card is white with a 14px radius, a small uppercase role label over an ink title, and the accent only on the Next button.

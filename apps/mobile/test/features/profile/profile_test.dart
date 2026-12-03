@@ -29,7 +29,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Mohammad Oalid Hasan'), findsOneWidget);
-    expect(find.text('Field Engineer • Field Operations'), findsOneWidget);
+    expect(find.text('Field Engineer'), findsOneWidget);
     // Details are not editable from the app, and the gateway is not shown.
     expect(find.text('Edit Profile'), findsNothing);
     expect(find.text('Account setting'), findsNothing);

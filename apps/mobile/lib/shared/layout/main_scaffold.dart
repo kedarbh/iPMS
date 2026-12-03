@@ -79,7 +79,11 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> with WidgetsBinding
   /// Displays the interactive product tour spotlight once on initial installation / first login.
   Future<void> _checkFirstTimeTour() async {
     final user = ref.read(authStateProvider).value;
-    await MobileProductTour.checkAndStart(context, role: user?.role);
+    await MobileProductTour.checkAndStart(
+      context,
+      role: user?.role,
+      showsFinance: !widget.hiddenTabs.contains(financeTabIndex),
+    );
   }
 
   /// After a password sign-in, offers to turn on Face ID / fingerprint once,

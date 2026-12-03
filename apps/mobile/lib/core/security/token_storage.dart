@@ -180,15 +180,19 @@ class TokenStorage {
   }
 
   /// Checks if the user has already completed the interactive product tour.
-  Future<bool> hasSeenProductTour() async {
-    final val = await _storage.read(key: _hasSeenGuideKey);
+  /// [scope] keeps a separate record per role and tour version.
+  Future<bool> hasSeenProductTour({String? scope}) async {
+    final val = await _storage.read(key: productTourKey(scope));
     return val == 'true';
   }
 
   /// Records that the user has completed the product tour so it won't auto-pop again.
-  Future<void> markProductTourAsSeen() async {
-    await _storage.write(key: _hasSeenGuideKey, value: 'true');
+  Future<void> markProductTourAsSeen({String? scope}) async {
+    await _storage.write(key: productTourKey(scope), value: 'true');
   }
+
+  /// The storage key for the tour's "seen" flag under [scope].
+  static String productTourKey(String? scope) => scope == null ? _hasSeenGuideKey : '${_hasSeenGuideKey}_$scope';
 
   /// Backward-compatible alias for hasSeenProductTour.
   Future<bool> hasSeenProjectGuide() => hasSeenProductTour();

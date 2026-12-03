@@ -21,187 +21,254 @@ class TourTargetRegistry {
   );
 }
 
-/// A single step in the mobile interactive walkthrough.
+/// A single step in the mobile interactive walkthrough. A step with no
+/// [targetKey] is a centred card, such as the welcome.
 class TourStep {
-  final GlobalKey targetKey;
+  final GlobalKey? targetKey;
   final String title;
   final String description;
 
   const TourStep({
-    required this.targetKey,
+    this.targetKey,
     required this.title,
     required this.description,
   });
 }
 
-/// Interactive guided tour tailored to user role and permissions.
+/// The role a tour is written for, picked from the role code the way the web
+/// picks a home, so both apps greet a person the same way.
+enum TourRole { engineer, qc, manager, director, finance, admin, viewer }
+
+/// Interactive guided tour, written per role. Each role hears only about the
+/// work it does: an engineer about work orders and QC, never about paying
+/// requests; finance about payments, never about checklists.
 class MobileProductTour {
-  static List<TourStep> getStepsForRole(String? roleCode) {
-    final role = (roleCode ?? '').toUpperCase();
+  /// Bump when the tours change enough that everyone should see them again.
+  static const int version = 2;
 
-    if (role == 'QC_MANAGER') {
-      return [
-        TourStep(
-          targetKey: TourTargetRegistry.profileHeaderKey,
-          title: 'QC Auditor Identity',
-          description:
-              'View your authenticated QC inspector status, digital signing authority, and regional telecom province.',
-        ),
-        TourStep(
-          targetKey: TourTargetRegistry.searchButtonKey,
-          title: 'Inspection Work Order Search',
-          description:
-              'Instantly look up cell site inspections by tower ID (e.g. KTM-T01), checklist title, or assigned engineer.',
-        ),
-        TourStep(
-          targetKey: TourTargetRegistry.statusFilterKey,
-          title: 'Review Status Pipeline',
-          description:
-              'Filter dispatches awaiting your approval, active audits, returned reworks, and finalized inspections.',
-        ),
-        TourStep(
-          targetKey: TourTargetRegistry.firstTaskCardKey,
-          title: 'Quality Verification Cards',
-          description:
-              'Open submitted work orders to review high-res watermarked photos, check GPS tolerances, and approve or return.',
-        ),
-        TourStep(
-          targetKey: TourTargetRegistry.navigationDockKey,
-          title: 'Audit Navigation Dock',
-          description:
-              'Quickly navigate between your active Inspection queue, Cell Sites, Travel Claims, and Profile.',
-        ),
-      ];
+  /// What "already seen" is remembered under: one record per role and version.
+  static String seenScope(String? roleCode) => '${roleFor(roleCode).name}_v$version';
+
+  /// Takes the role code (`FIELD_ENGINEER`) or its display name ("Field Engineer").
+  static TourRole roleFor(String? roleCode) {
+    switch ((roleCode ?? '').trim().toUpperCase().replaceAll(RegExp(r'[\s-]+'), '_')) {
+      case 'SUPER_ADMIN':
+      case 'SUPER_ADMINISTRATOR':
+        return TourRole.admin;
+      case 'PROJECT_MANAGER':
+        return TourRole.manager;
+      case 'PROJECT_DIRECTOR':
+        return TourRole.director;
+      case 'QC_MANAGER':
+        return TourRole.qc;
+      case 'FINANCE':
+        return TourRole.finance;
+      case 'FIELD_ENGINEER':
+        return TourRole.engineer;
+      default:
+        // VIEWER and anything unrecognised get the read-only tour.
+        return TourRole.viewer;
     }
+  }
 
-    if (role == 'PROJECT_MANAGER' || role == 'PROJECT_DIRECTOR') {
-      return [
-        TourStep(
-          targetKey: TourTargetRegistry.profileHeaderKey,
-          title: 'Management Identity',
-          description:
-              'View your project portfolio authority, active deployment region, and operational settings.',
-        ),
-        TourStep(
-          targetKey: TourTargetRegistry.searchButtonKey,
-          title: 'Search',
-          description:
-              'Search cell sites, tower upgrades, and contractor work packages across all 7 provinces of Nepal.',
-        ),
-        TourStep(
-          targetKey: TourTargetRegistry.statusFilterKey,
-          title: 'Dispatch Status Pipeline',
-          description:
-              'Track work orders across Pending dispatches, ongoing field audits, and completed site handovers.',
-        ),
-        TourStep(
-          targetKey: TourTargetRegistry.firstTaskCardKey,
-          title: 'Active Site Work Packages',
-          description:
-              'Monitor assigned contractor activities, inspect execution progress, and review milestone completions.',
-        ),
-        TourStep(
-          targetKey: TourTargetRegistry.navigationDockKey,
-          title: 'Operations Dock',
-          description:
-              'Switch between assigned Project Sites, Work Orders, Budget advances, and Executive Settings.',
-        ),
-      ];
+  /// How the role is named on the tour card.
+  static String labelFor(TourRole role) => switch (role) {
+        TourRole.engineer => 'Field engineer',
+        TourRole.qc => 'QC manager',
+        TourRole.manager => 'Project manager',
+        TourRole.director => 'Project director',
+        TourRole.finance => 'Finance',
+        TourRole.admin => 'Administrator',
+        TourRole.viewer => 'Viewer',
+      };
+
+  /// The steps for [roleCode]. [showsFinance] says whether the Finance tab is
+  /// on this person's dock, so the tour never points them at a tab they lack.
+  static List<TourStep> getStepsForRole(String? roleCode, {bool showsFinance = false}) {
+    final search = TourStep(
+      targetKey: TourTargetRegistry.searchButtonKey,
+      title: 'Search',
+      description: 'Find a work order by its title or site code.',
+    );
+
+    switch (roleFor(roleCode)) {
+      case TourRole.engineer:
+        return [
+          const TourStep(
+            title: 'Welcome to Axiom',
+            description:
+                'You carry out the work orders assigned to you: fill in the checklist on site, add photos, and submit it for QC review.',
+          ),
+          TourStep(
+            targetKey: TourTargetRegistry.firstTaskCardKey,
+            title: 'Your work orders',
+            description:
+                'Tap one to open its checklist. Answer each item, take the photos it asks for, then submit it for review.',
+          ),
+          TourStep(
+            targetKey: TourTargetRegistry.statusFilterKey,
+            title: 'Filter by status',
+            description:
+                'Rework shows what QC sent back to fix. Reviewing is waiting for QC, and Completed has passed.',
+          ),
+          search,
+          TourStep(
+            targetKey: TourTargetRegistry.navigationDockKey,
+            title: 'Getting around',
+            description:
+                'Tasks is your work, Projects lists the sites you work on, and Profile holds your account.',
+          ),
+        ];
+
+      case TourRole.qc:
+        return [
+          const TourStep(
+            title: 'Welcome to Axiom',
+            description:
+                'You own quality: the work orders engineers submit come to you to approve or return for rework.',
+          ),
+          TourStep(
+            targetKey: TourTargetRegistry.statusFilterKey,
+            title: 'Waiting for you',
+            description:
+                'Choose Reviewing to see the work orders engineers have submitted. You approve or return them in the Axiom web app.',
+          ),
+          TourStep(
+            targetKey: TourTargetRegistry.firstTaskCardKey,
+            title: 'Work orders',
+            description: 'Open one to see the checklist answers and photos the engineer sent.',
+          ),
+          search,
+        ];
+
+      case TourRole.manager:
+        return [
+          const TourStep(
+            title: 'Welcome to Axiom',
+            description:
+                'You run your projects: work orders for your engineers, QC approval, and the first approval on money requested for your projects.',
+          ),
+          TourStep(
+            targetKey: TourTargetRegistry.statusFilterKey,
+            title: 'Your projects\' work',
+            description:
+                'Follow work orders by status. Rework was sent back to the engineer; Reviewing is waiting for QC approval.',
+          ),
+          TourStep(
+            targetKey: TourTargetRegistry.firstTaskCardKey,
+            title: 'Work orders',
+            description: 'Open one to see its checklist, photos and who it is assigned to.',
+          ),
+          if (showsFinance)
+            TourStep(
+              targetKey: TourTargetRegistry.navigationDockKey,
+              title: 'Finance approvals',
+              description:
+                  'The Finance tab holds the advances and reimbursements on your projects that need your approval.',
+            ),
+        ];
+
+      case TourRole.director:
+        return [
+          const TourStep(
+            title: 'Welcome to Axiom',
+            description:
+                'You oversee your projects and give the second approval on money requested for them. The rest is here for you to follow.',
+          ),
+          if (showsFinance)
+            TourStep(
+              targetKey: TourTargetRegistry.navigationDockKey,
+              title: 'Finance approvals',
+              description:
+                  'The Finance tab holds the requests your project managers approved that now need yours.',
+            ),
+          TourStep(
+            targetKey: TourTargetRegistry.statusFilterKey,
+            title: 'Work on your projects',
+            description: 'Follow work orders by status, from not started to completed.',
+          ),
+        ];
+
+      case TourRole.finance:
+        return [
+          const TourStep(
+            title: 'Welcome to Axiom',
+            description:
+                'You pay the requests that have been approved and record the cash people return from their advances.',
+          ),
+          if (showsFinance)
+            TourStep(
+              targetKey: TourTargetRegistry.navigationDockKey,
+              title: 'Finance',
+              description:
+                  'The Finance tab holds the approved requests waiting for payment and the advances still out.',
+            ),
+        ];
+
+      case TourRole.admin:
+        return [
+          const TourStep(
+            title: 'Welcome to Axiom',
+            description:
+                'You look after people, roles and project access. That is done in the Axiom web app; here you can follow the work.',
+          ),
+          TourStep(
+            targetKey: TourTargetRegistry.statusFilterKey,
+            title: 'Work orders',
+            description: 'Every work order, by status, from not started to completed.',
+          ),
+          search,
+        ];
+
+      case TourRole.viewer:
+        return [
+          const TourStep(
+            title: 'Welcome to Axiom',
+            description:
+                'You can follow the projects shared with you. Nothing here asks you to approve or change anything.',
+          ),
+          TourStep(
+            targetKey: TourTargetRegistry.statusFilterKey,
+            title: 'Work orders',
+            description: 'The work on those projects, by status, from not started to completed.',
+          ),
+          TourStep(
+            targetKey: TourTargetRegistry.navigationDockKey,
+            title: 'Getting around',
+            description: 'Tasks and Projects show the work and sites shared with you.',
+          ),
+        ];
     }
-
-    if (role == 'FINANCE') {
-      return [
-        TourStep(
-          targetKey: TourTargetRegistry.profileHeaderKey,
-          title: 'Finance Approver Identity',
-          description:
-              'Check your finance signing permissions, voucher disbursement thresholds, and account profile.',
-        ),
-        TourStep(
-          targetKey: TourTargetRegistry.searchButtonKey,
-          title: 'Voucher & Expense Search',
-          description:
-              'Quickly find travel advances, fuel expense vouchers, and contractor claims by reference code.',
-        ),
-        TourStep(
-          targetKey: TourTargetRegistry.statusFilterKey,
-          title: 'Disbursement Status Pipeline',
-          description:
-              'Filter requests across Pending Manager Approvals, Ready for Payment, Settled, and Returned items.',
-        ),
-        TourStep(
-          targetKey: TourTargetRegistry.firstTaskCardKey,
-          title: 'Travel Advances & Claims',
-          description:
-              'Inspect submitted receipts, verify operational site budgets, and authorize instant payouts.',
-        ),
-        TourStep(
-          targetKey: TourTargetRegistry.navigationDockKey,
-          title: 'Finance Navigation Dock',
-          description:
-              'Switch seamlessly between Payment Requests, Expense Reports, Cell Site Budgets, and Profile.',
-        ),
-      ];
-    }
-
-    // Default: Field Engineer
-    return [
-      TourStep(
-        targetKey: TourTargetRegistry.profileHeaderKey,
-        title: 'Engineer Identity & Profile',
-        description:
-            'View your authenticated field engineer status, telecom province deployment, and access account settings.',
-      ),
-      TourStep(
-        targetKey: TourTargetRegistry.searchButtonKey,
-        title: 'Site & Tower Omni-Search',
-        description:
-            'Instantly search cell towers by site code (e.g. KTM-T01), tower height, or work order title across Nepal.',
-      ),
-      TourStep(
-        targetKey: TourTargetRegistry.statusFilterKey,
-        title: 'Workflow Status Pipeline',
-        description:
-            'Filter work orders across Pending dispatches, In-Progress audits, Submissions awaiting QC, and Completed logs.',
-      ),
-      TourStep(
-        targetKey: TourTargetRegistry.firstTaskCardKey,
-        title: 'Work Orders',
-        description:
-            'Open active tasks to complete digital checklists, verify GPS coordinates, and capture watermarked camera evidence.',
-      ),
-      TourStep(
-        targetKey: TourTargetRegistry.navigationDockKey,
-        title: 'Floating Navigation Dock',
-        description:
-            'Quickly navigate between your assigned Tasks, Project cell sites, Finance travel claims, and Profile.',
-      ),
-    ];
   }
 
   /// Checks if the user has already seen the tour; if not, marks as seen and launches it.
+  ///
+  /// Seen is remembered per role, so someone who signs in on the same phone
+  /// with another role is shown that role's tour.
   static Future<void> checkAndStart(
     BuildContext context, {
     String? role,
+    bool showsFinance = false,
   }) async {
     final storage = TokenStorage();
-    final hasSeen = await storage.hasSeenProductTour();
+    final scope = seenScope(role);
+    final hasSeen = await storage.hasSeenProductTour(scope: scope);
     if (hasSeen || !context.mounted) return;
 
-    await storage.markProductTourAsSeen();
+    await storage.markProductTourAsSeen(scope: scope);
     if (context.mounted) {
-      await show(context, role: role);
+      await show(context, role: role, showsFinance: showsFinance);
     }
   }
 
   /// Explicitly opens the interactive guided tour overlay matching Image 3 design.
-  static Future<void> show(BuildContext context, {String? role}) {
+  static Future<void> show(BuildContext context, {String? role, bool showsFinance = false}) {
     return showGeneralDialog<void>(
       context: context,
       barrierDismissible: false,
       barrierColor: Colors.transparent,
       pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        return _TourOverlay(role: role);
+        return _TourOverlay(role: role, showsFinance: showsFinance);
       },
     );
   }
@@ -209,8 +276,9 @@ class MobileProductTour {
 
 class _TourOverlay extends StatefulWidget {
   final String? role;
+  final bool showsFinance;
 
-  const _TourOverlay({this.role});
+  const _TourOverlay({this.role, this.showsFinance = false});
 
   @override
   State<_TourOverlay> createState() => _TourOverlayState();
@@ -218,14 +286,17 @@ class _TourOverlay extends StatefulWidget {
 
 class _TourOverlayState extends State<_TourOverlay>
     with SingleTickerProviderStateMixin {
-  int _currentStep = 0;
+  /// The step on show; null until the first build picks the first one.
+  TourStep? _current;
   late final AnimationController _pulseController;
-  late final List<TourStep> _steps;
+  late final List<TourStep> _all;
+  late final String _label;
 
   @override
   void initState() {
     super.initState();
-    _steps = MobileProductTour.getStepsForRole(widget.role);
+    _label = MobileProductTour.labelFor(MobileProductTour.roleFor(widget.role));
+    _all = MobileProductTour.getStepsForRole(widget.role, showsFinance: widget.showsFinance);
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
@@ -238,7 +309,8 @@ class _TourOverlayState extends State<_TourOverlay>
     super.dispose();
   }
 
-  Rect? _getTargetRect(GlobalKey key) {
+  Rect? _getTargetRect(GlobalKey? key) {
+    if (key == null) return null;
     final renderBox = key.currentContext?.findRenderObject() as RenderBox?;
     if (renderBox == null || !renderBox.attached) return null;
     final offset = renderBox.localToGlobal(Offset.zero);
@@ -247,17 +319,33 @@ class _TourOverlayState extends State<_TourOverlay>
     return offset & size;
   }
 
+  /// The steps with something to point at right now. A step whose target is
+  /// not on screen (no work orders yet, so no first card) is left out rather
+  /// than shown pointing at nothing. Worked out as the tour goes, because the
+  /// list may still be loading when the tour opens.
+  List<TourStep> get _steps =>
+      _all.where((step) => step.targetKey == null || _getTargetRect(step.targetKey) != null).toList();
+
+  int get _currentStep {
+    final i = _current == null ? -1 : _steps.indexOf(_current!);
+    return i < 0 ? 0 : i;
+  }
+
   void _next() {
-    if (_currentStep < _steps.length - 1) {
-      setState(() => _currentStep++);
+    final steps = _steps;
+    final i = _currentStep;
+    if (i < steps.length - 1) {
+      setState(() => _current = steps[i + 1]);
     } else {
       _dismiss();
     }
   }
 
   void _previous() {
-    if (_currentStep > 0) {
-      setState(() => _currentStep--);
+    final steps = _steps;
+    final i = _currentStep;
+    if (i > 0) {
+      setState(() => _current = steps[i - 1]);
     }
   }
 
@@ -269,9 +357,10 @@ class _TourOverlayState extends State<_TourOverlay>
 
   @override
   Widget build(BuildContext context) {
-    if (_steps.isEmpty) return const SizedBox.shrink();
+    final steps = _steps;
+    if (steps.isEmpty) return const SizedBox.shrink();
 
-    final step = _steps[_currentStep];
+    final step = steps[_currentStep];
     final screenSize = MediaQuery.of(context).size;
     final padding = MediaQuery.of(context).padding;
     final rawTargetRect = _getTargetRect(step.targetKey);
@@ -363,6 +452,7 @@ class _TourOverlayState extends State<_TourOverlay>
 
     final isFirst = _currentStep == 0;
     final isLast = _currentStep == _steps.length - 1;
+    final total = _steps.length;
 
     // Calculate pointer arrow horizontal offset
     double arrowLeft = 32.0;
@@ -396,7 +486,7 @@ class _TourOverlayState extends State<_TourOverlay>
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 220),
             child: Container(
-              key: ValueKey<int>(_currentStep),
+              key: ValueKey<String>(step.title),
               width: cardWidth,
               padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
               decoration: BoxDecoration(
@@ -417,19 +507,32 @@ class _TourOverlayState extends State<_TourOverlay>
                 children: [
                   // Header Row: Royal Blue Title + Circular Close (X)
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: Text(
-                          step.title,
-                          style: const TextStyle(
-                            color: Color(
-                              0xFF2563EB,
-                            ), // Royal blue matching Image 3
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _label.toUpperCase(),
+                              style: const TextStyle(
+                                color: Color(0xFF64748B),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.66,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              step.title,
+                              style: const TextStyle(
+                                color: Color(0xFF0F172A),
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -489,7 +592,7 @@ class _TourOverlayState extends State<_TourOverlay>
                         ),
                         onPressed: isFirst ? _dismiss : _previous,
                         child: Text(
-                          isFirst ? 'End Tour' : 'Previous',
+                          isFirst ? 'Skip tour' : 'Back',
                           style: const TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
@@ -501,7 +604,7 @@ class _TourOverlayState extends State<_TourOverlay>
                       Expanded(
                         child: Center(
                           child: Text(
-                            '${_currentStep + 1}/${_steps.length}',
+                            '${_currentStep + 1} of $total',
                             style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
@@ -527,7 +630,7 @@ class _TourOverlayState extends State<_TourOverlay>
                         ),
                         onPressed: _next,
                         child: Text(
-                          isLast ? 'Finish' : 'Next',
+                          isLast ? 'Done' : 'Next',
                           style: const TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,

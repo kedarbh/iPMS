@@ -8,6 +8,8 @@ import 'package:mobile/features/projects/presentation/project_list_screen.dart';
 import 'package:mobile/features/tasks/presentation/task_list_screen.dart';
 import 'package:mobile/features/notifications/presentation/notification_bell.dart';
 import 'package:mobile/shared/layout/main_scaffold.dart';
+import 'package:mobile/core/security/token_storage.dart';
+import 'package:mobile/features/tour/presentation/mobile_product_tour.dart';
 
 import '../features/finance/finance_harness.dart';
 
@@ -115,7 +117,9 @@ void main() {
       const MainScaffold(pages: [_Page('tasks'), _Page('projects'), _Page('finance'), _Page('profile')]),
     );
     // Already toured, so the guide does not cover the screen.
-    FlutterSecureStorage.setMockInitialValues({'ipms_has_seen_guide_v1': 'true'});
+    FlutterSecureStorage.setMockInitialValues({
+      TokenStorage.productTourKey(MobileProductTour.seenScope('FIELD_ENGINEER')): 'true',
+    });
     await tester.pumpWidget(app);
     await settleNetwork(tester);
 

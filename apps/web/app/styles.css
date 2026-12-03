@@ -1729,8 +1729,8 @@ button:focus-visible,
   position: absolute;
   width: min(330px, 92vw);
   background: #ffffff;
-  border-radius: 16px;
-  border: 1px solid rgba(226, 232, 240, 0.95);
+  border-radius: 14px;
+  border: 1px solid var(--line, #e6ebf2);
   box-shadow: 0 16px 36px -4px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(15, 23, 42, 0.04);
   padding: 18px 20px 16px;
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
@@ -1787,16 +1787,25 @@ button:focus-visible,
 .tour-popover-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
+}
+
+.tour-popover-eyebrow {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3, #64748b);
 }
 
 .tour-popover-title {
   margin: 0;
-  font-size: 15.5px;
-  font-weight: 750;
-  letter-spacing: -0.2px;
-  color: #2563eb; /* Blue header from Image 3 */
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink, #0f172a);
 }
 
 .tour-close-btn {
@@ -1855,13 +1864,13 @@ button:focus-visible,
 .tour-step-counter {
   font-size: 12.5px;
   font-weight: 650;
-  color: #94a3b8;
-  letter-spacing: 0.5px;
+  color: var(--text-4, #94a3b8);
+  font-variant-numeric: tabular-nums;
 }
 
 .tour-primary-btn {
   border: 0;
-  background: #3b82f6;
+  background: var(--blue, #2f64e8);
   color: #ffffff;
   font-size: 12.5px;
   font-weight: 650;
@@ -1873,6 +1882,5 @@ button:focus-visible,
 }
 
 .tour-primary-btn:hover {
-  background: #2563eb;
-  box-shadow: 0 3px 8px rgba(59, 130, 246, 0.4);
+  background: var(--blue-hover, #2553c7);
 }
