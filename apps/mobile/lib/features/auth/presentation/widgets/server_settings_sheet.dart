@@ -14,8 +14,10 @@ class ServerSettingsSheet extends ConsumerStatefulWidget {
   /// Checks a base URL; replaceable in tests. Throws when unreachable.
   final Future<void> Function(String baseUrl)? probe;
 
-  static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
+  /// Does nothing where [AppConfig.serverSwitchEnabled] is off (release builds).
+  static Future<void> show(BuildContext context) async {
+    if (!AppConfig.serverSwitchEnabled) return;
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -56,7 +58,9 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
     if (url == null) {
       setState(() {
         _ok = false;
-        _result = 'Enter an address like 192.168.1.20:3000 or https://ipms.example.com';
+        _result = AppConfig.requireHttps
+            ? 'Enter an HTTPS address like https://ipms.example.com'
+            : 'Enter an address like 192.168.1.20:3000 or https://ipms.example.com';
       });
       return;
     }
@@ -84,6 +88,7 @@ class _ServerSettingsSheetState extends ConsumerState<ServerSettingsSheet> {
   }
 
   Future<void> _save({bool reset = false}) async {
+    if (!AppConfig.serverSwitchEnabled) return;
     final url = reset ? null : AppConfig.normalizeApiUrl(_controller.text);
     if (!reset && url == null) {
       await _test(); // explains what is wrong with the address
