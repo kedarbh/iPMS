@@ -47,6 +47,7 @@ export function ChecklistOutline({ sections }: { sections: ChecklistSection[] })
                             {photo ? <i className="tag">{photo}</i> : null}
                             {video ? <i className="tag">{video}</i> : null}
                             {item.allowsNa ? <i className="tag">N/A allowed</i> : null}
+                            {item.allowsPartial ? <i className="tag">Partial submission</i> : null}
                             {item.isRequired ? null : <i className="tag">Optional</i>}
                           </span>
                         </span>

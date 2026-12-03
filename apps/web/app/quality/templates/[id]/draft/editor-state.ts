@@ -2,7 +2,7 @@ import type { ResponseType, Severity, TemplateDocumentInput } from '@ipms/contra
 
 export interface EditorItem {
   key: string; number: string; requirementText: string; severity: Severity; responseType: ResponseType;
-  optionsText: string; minPhotos: number; maxPhotos: number; minVideos: number; maxVideos: number; allowsNa: boolean; isRequired: boolean; guidanceText: string;
+  optionsText: string; minPhotos: number; maxPhotos: number; minVideos: number; maxVideos: number; allowsNa: boolean; allowsPartial: boolean; isRequired: boolean; guidanceText: string;
 }
 export interface EditorSection { key: string; number: string; title: string; items: EditorItem[] }
 export interface EditorState { sections: EditorSection[]; dirty: boolean }
@@ -11,7 +11,7 @@ export interface WireSection {
   number: string; title: string;
   items: readonly {
     number: string; requirementText: string; severity: Severity; responseType: ResponseType; selectOptions: readonly string[];
-    minPhotos: number; maxPhotos: number; minVideos: number; maxVideos: number; allowsNa: boolean; isRequired: boolean; guidanceText: string | null;
+    minPhotos: number; maxPhotos: number; minVideos: number; maxVideos: number; allowsNa: boolean; allowsPartial?: boolean; isRequired: boolean; guidanceText: string | null;
   }[];
 }
 
@@ -39,7 +39,7 @@ export function fromSections(sections: readonly WireSection[]): EditorState {
       items: section.items.map((item) => ({
         key: newKey(), number: item.number, requirementText: item.requirementText, severity: item.severity,
         responseType: item.responseType, optionsText: item.selectOptions.join('\n'), minPhotos: item.minPhotos,
-        maxPhotos: item.maxPhotos, minVideos: item.minVideos, maxVideos: item.maxVideos, allowsNa: item.allowsNa, isRequired: item.isRequired, guidanceText: item.guidanceText ?? '',
+        maxPhotos: item.maxPhotos, minVideos: item.minVideos, maxVideos: item.maxVideos, allowsNa: item.allowsNa, allowsPartial: item.allowsPartial ?? false, isRequired: item.isRequired, guidanceText: item.guidanceText ?? '',
       })),
     })),
   };
@@ -61,6 +61,7 @@ export function toDocument(state: EditorState): TemplateDocumentInput {
         minVideos: item.minVideos,
         maxVideos: item.maxVideos,
         allowsNa: item.allowsNa,
+        allowsPartial: item.allowsPartial,
         isRequired: item.isRequired,
         ...(item.guidanceText.trim() ? { guidanceText: item.guidanceText.trim() } : {}),
       })),
@@ -85,7 +86,7 @@ export function nextItemNumber(section: EditorSection): string {
 function blankItem(number: string): EditorItem {
   return {
     key: newKey(), number, requirementText: '', severity: 'NORMAL', responseType: 'RESULT_ONLY', optionsText: '',
-    minPhotos: 0, maxPhotos: 0, minVideos: 0, maxVideos: 0, allowsNa: false, isRequired: true, guidanceText: '',
+    minPhotos: 0, maxPhotos: 0, minVideos: 0, maxVideos: 0, allowsNa: false, allowsPartial: false, isRequired: true, guidanceText: '',
   };
 }
 

@@ -189,6 +189,10 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
           _remarkController(entry.key).text = entry.value;
         }
         _checklist = checklist.items.map((item) {
+          // Approved by QC in an earlier partial submission: done and locked.
+          if (checklist.approvedItemIds.contains(item.id)) {
+            return item.copyWith(isApproved: true, isCompleted: true, verdict: 'PASS');
+          }
           if (naIds.contains(item.id) && item.allowsNa) {
             return item.copyWith(isCompleted: true, verdict: 'NA');
           }
@@ -301,6 +305,10 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
       );
       return;
     }
+    if (item.isApproved) {
+      _showMessage('${item.itemNumber} is already approved by QC.');
+      return;
+    }
     if (!item.acceptsPhotos) {
       _showMessage('${item.itemNumber} does not take photos.');
       return;
@@ -329,7 +337,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
 
   void _toggleItemNA(TaskItem task, int index) {
     final item = _checklist[index];
-    if (!_canWork(task)) return;
+    if (!_canWork(task) || item.isApproved) return;
     if (!item.allowsNa && item.verdict != 'NA') {
       _showMessage('${item.itemNumber} cannot be marked N/A.');
       return;
@@ -456,13 +464,27 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
     }
   }
 
+  /// Items that can go to QC now in a partial submission: allowed by the
+  /// checklist, not yet approved, and finished (N/A, or with enough photos).
+  List<ChecklistItem> _readyForPartial(List<TaskEvidence> evidenceList) =>
+      _checklist.where((item) {
+        if (!item.allowsPartial || item.isApproved) return false;
+        if (item.verdict == 'NA') return true;
+        final photos =
+            evidenceList.where((e) => e.checklistItemId == item.id).length;
+        return item.verdict == 'PASS' && photos >= item.minPhotos;
+      }).toList();
+
+  /// Sends the checklist for QC review. With [only], a partial submission of
+  /// just those items; the rest of the checklist stays open.
   Future<void> _submitChecklistToQC(
     TaskItem task,
-    List<TaskEvidence> evidenceList,
-  ) async {
+    List<TaskEvidence> evidenceList, {
+    Set<String>? only,
+  }) async {
     if (_isSubmitting) return;
-    final missingItems = _checklist.where((item) {
-      if (item.verdict == 'NA') return false;
+    final missingItems = only != null ? <ChecklistItem>[] : _checklist.where((item) {
+      if (item.verdict == 'NA' || item.isApproved) return false;
       final photos = evidenceList
           .where((e) => e.checklistItemId == item.id)
           .length;
@@ -470,7 +492,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
     }).toList();
 
     if (missingItems.isNotEmpty) {
-      _showIncompleteSubmissionSheet(task, missingItems);
+      _showIncompleteSubmissionSheet(task, missingItems, evidenceList);
       return;
     }
 
@@ -524,8 +546,10 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
 
       // Only photos on items being answered go with the submission; an N/A
       // item carries none.
+      bool sending(ChecklistItem i) =>
+          !i.isApproved && (only == null || only.contains(i.id));
       final answeredIds = _checklist
-          .where((i) => i.verdict != 'NA')
+          .where((i) => i.verdict != 'NA' && sending(i))
           .map((i) => i.id)
           .toSet();
       final toSend = evidenceList
@@ -555,6 +579,8 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
       final uploaded = ref.read(taskEvidenceListProvider(task.id));
       final responses = <ItemResponse>[];
       for (final item in _checklist) {
+        // Approved items are done; a partial submission carries only its own.
+        if (!sending(item)) continue;
         final photos = uploaded
             .where((e) => e.checklistItemId == item.id && toSend.contains(e.id))
             .map((e) => e.mediaId)
@@ -591,6 +617,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
                 .getOrCreateDeviceId(),
             latitude: position?.latitude,
             longitude: position?.longitude,
+            partial: only != null,
           );
       _submissionKey = null;
 
@@ -644,7 +671,9 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
   void _showIncompleteSubmissionSheet(
     TaskItem task,
     List<ChecklistItem> missingItems,
+    List<TaskEvidence> evidenceList,
   ) {
+    final ready = _readyForPartial(evidenceList);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -799,7 +828,40 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
                 },
               ),
             ),
-            const SizedBox(height: 20),
+            if (ready.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                'You can send the ${ready.length} finished item${ready.length == 1 ? '' : 's'} that allow partial submission (${ready.map((i) => i.itemNumber).join(', ')}) to QC now. The rest stays open for you to finish.',
+                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2E7D32),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.send_rounded, size: 18),
+                  label: Text(
+                    'Submit ${ready.length} item${ready.length == 1 ? '' : 's'} for review',
+                  ),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _submitChecklistToQC(
+                      task,
+                      evidenceList,
+                      only: {for (final i in ready) i.id},
+                    );
+                  },
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               height: 44,
@@ -1281,6 +1343,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
     final itemsWithEvidence = _checklist
         .where(
           (item) =>
+              item.isApproved ||
               item.verdict == 'NA' ||
               evidenceList.any((e) => e.checklistItemId == item.id),
         )
@@ -1450,6 +1513,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
               .toList();
           final hasEvidence = itemEvidence.isNotEmpty;
           final isNA = item.verdict == 'NA';
+          final itemCanWork = canWork && !item.isApproved;
 
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
@@ -1512,7 +1576,27 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
                       const SizedBox(width: 6),
 
                       // Status Badge
-                      if (isNA)
+                      if (item.isApproved)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE8F5E9),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: const Color(0xFFC8E6C9)),
+                          ),
+                          child: const Text(
+                            'QC APPROVED',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF1B5E20),
+                            ),
+                          ),
+                        )
+                      else if (isNA)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 7,
@@ -1620,11 +1704,11 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
                   ],
 
                   // Remark: anything the QC reviewer should know about this item.
-                  if (canWork || (_remarks[item.id] ?? '').isNotEmpty) ...[
+                  if (itemCanWork || (_remarks[item.id] ?? '').isNotEmpty) ...[
                     const SizedBox(height: 10),
                     TextField(
                       controller: _remarkController(item.id),
-                      enabled: canWork,
+                      enabled: itemCanWork,
                       minLines: 1,
                       maxLines: 4,
                       textCapitalization: TextCapitalization.sentences,
@@ -1707,7 +1791,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
                                 ),
                               ),
                               // Detach [X] Button
-                              if (canWork)
+                              if (itemCanWork)
                                 Positioned(
                                   top: 3,
                                   right: 3,
@@ -1783,7 +1867,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
                                 borderRadius: BorderRadius.circular(8),
                               ),
                             ),
-                            onPressed: canWork
+                            onPressed: itemCanWork
                                 ? () => _toggleItemNA(task, index)
                                 : null,
                             child: FittedBox(
@@ -1838,7 +1922,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
                                 ),
                               ),
                             ),
-                            onPressed: canWork
+                            onPressed: itemCanWork
                                 ? () => _openSessionPhotoBrowser(task, item)
                                 : null,
                           ),
@@ -1876,7 +1960,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen>
                                 ),
                               ),
                             ),
-                            onPressed: item.acceptsPhotos && canWork
+                            onPressed: item.acceptsPhotos && itemCanWork
                                 ? () => _capturePhotoForItem(task, item)
                                 : null,
                           ),

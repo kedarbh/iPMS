@@ -12,8 +12,10 @@ function label(p: { workOrderTitle: string; siteCode: string }): string {
 export function submittedContent(p: QcSubmissionSubmitted): NotificationDraft {
   return {
     type: 'QC_SUBMISSION_SUBMITTED',
-    title: 'Submission awaiting review',
-    body: `${label(p)} was submitted for review (attempt ${p.attemptNo}).`,
+    title: p.partial ? 'Partial submission awaiting review' : 'Submission awaiting review',
+    body: p.partial
+      ? `Part of ${label(p)} was submitted for review (attempt ${p.attemptNo}). The rest is still in progress.`
+      : `${label(p)} was submitted for review (attempt ${p.attemptNo}).`,
     actionUrl: urlFor(p.workOrderId),
     workOrderId: p.workOrderId,
   };
@@ -24,8 +26,10 @@ export function reviewedContent(p: QcSubmissionReviewed): NotificationDraft {
   const reason = p.comment ? `: ${p.comment}` : '.';
   return {
     type: approved ? 'QC_SUBMISSION_APPROVED' : 'QC_SUBMISSION_REJECTED',
-    title: approved ? 'Submission approved' : 'Rework required',
-    body: approved ? `${label(p)} was approved.` : `${label(p)} needs rework${reason}`,
+    title: approved ? (p.partial ? 'Partial submission approved' : 'Submission approved') : 'Rework required',
+    body: approved
+      ? (p.partial ? `The items you sent from ${label(p)} were approved. Finish the rest and submit them for review.` : `${label(p)} was approved.`)
+      : `${label(p)} needs rework${reason}`,
     actionUrl: urlFor(p.workOrderId),
     workOrderId: p.workOrderId,
   };

@@ -17,6 +17,7 @@ describe('SubmissionService', () => {
       submission: {
         findUnique: vi.fn(),
         findFirst: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
         aggregate: vi.fn().mockResolvedValue({ _max: { attemptNo: 1 } }),
         create: vi.fn(),
         update: vi.fn(),
@@ -28,6 +29,10 @@ describe('SubmissionService', () => {
       },
       templateVersion: {
         findUnique: vi.fn(),
+      },
+      checklistItem: {
+        findMany: vi.fn().mockResolvedValue([]),
+        count: vi.fn().mockResolvedValue(0),
       },
       itemResponse: {
         create: vi.fn(),
@@ -236,6 +241,54 @@ describe('SubmissionService', () => {
       const dto = { ...dtoWith([P(1)]), responses: [{ itemId, selfCheckResult: 'NA' as const, mediaIds: [P(1)] }] };
       await expect(service.createSubmission(dto as any, actorId, 'b')).rejects.toThrow('Item 1.1 does not allow N/A');
     });
+
+    describe('partial submission', () => {
+      const other = '0192f7a0-0000-7000-8000-000000000008';
+      beforeEach(() => {
+        const version = { id: templateVersionId, templateId, version: 1, status: 'PUBLISHED', template: { disabledAt: null }, sections: [{ id: 'sec-1', items: [
+          { id: itemId, number: '1.1', isRequired: true, allowsNa: false, allowsPartial: true, minPhotos: 1, maxPhotos: 5, minVideos: 0, maxVideos: 1 },
+          { id: other, number: '1.2', isRequired: true, allowsNa: false, minPhotos: 0, maxPhotos: 5, minVideos: 0, maxVideos: 0 },
+        ] }] };
+        prisma.templateVersion.findUnique.mockResolvedValue(version);
+        prisma.submission.create.mockResolvedValue({ id: 'sub-1', taskId, projectId, siteId, attemptNo: 1, submittedAt: new Date() });
+        prisma.itemResponse.create.mockResolvedValue({ id: 'resp-1' });
+      });
+
+      it('refuses a full submission that leaves out a required item', async () => {
+        await expect(service.createSubmission(dtoWith([P(1)]) as any, actorId, 'b')).rejects.toThrow('every required item');
+      });
+
+      it('accepts only the finished items when marked partial, and records it', async () => {
+        await service.createSubmission(dtoWith([P(1)], { partial: true }) as any, actorId, 'b');
+        expect(prisma.submission.create.mock.calls[0][0].data).toMatchObject({ isPartial: true, status: 'SUBMITTED' });
+        expect(prisma.outboxEvent.create.mock.calls[0][0].data.payload).toMatchObject({ partial: true });
+        expect(prisma.workOrder.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'REVIEWING' }) }));
+      });
+
+      it('refuses an item the checklist does not allow to go ahead of the rest', async () => {
+        const dto = { ...dtoWith([], { partial: true }), responses: [{ itemId: other, selfCheckResult: 'PASS' as const, mediaIds: [] }] };
+        await expect(service.createSubmission(dto as any, actorId, 'b')).rejects.toThrow('Item 1.2 cannot be submitted partially');
+      });
+
+      it('does not ask again for items QC already approved, and refuses them if sent', async () => {
+        prisma.submission.findMany.mockResolvedValue([{ templateVersionId, templateVersion: 1, responses: [{ itemId }] }]);
+        const rest = { ...dtoWith([]), responses: [{ itemId: other, selfCheckResult: 'PASS' as const, mediaIds: [] }] };
+        await expect(service.createSubmission(rest as any, actorId, 'b')).resolves.toBeDefined();
+        expect(prisma.submission.create.mock.calls[0][0].data).toMatchObject({ isPartial: false });
+        const both = { ...rest, idempotencyKey: 'idem-both', responses: [...rest.responses, { itemId, selfCheckResult: 'PASS' as const, mediaIds: [P(1)] }] };
+        await expect(service.createSubmission(both as any, actorId, 'b')).rejects.toThrow('Item 1.1 was already approved by QC');
+      });
+
+      it('keeps the rest on the version the approved part was made on', async () => {
+        prisma.submission.findMany.mockResolvedValue([{ templateVersionId: 'older-version', templateVersion: 1, responses: [{ itemId }] }]);
+        await expect(service.createSubmission(dtoWith([P(1)], { partial: true }) as any, actorId, 'b')).rejects.toThrow('approved on version 1');
+      });
+
+      it('refuses a completed work order', async () => {
+        prisma.workOrder.findUnique.mockResolvedValue({ id: taskId, assigneeId: actorId, status: 'COMPLETED', projectId, siteId, templateId });
+        await expect(service.createSubmission(dtoWith([P(1)], { partial: true }) as any, actorId, 'b')).rejects.toThrow('already been approved');
+      });
+    });
   });
 
   describe('reviewSubmission', () => {
@@ -272,6 +325,37 @@ describe('SubmissionService', () => {
         reviewedAt: new Date(),
       });
       prisma.workOrder.findUnique.mockResolvedValue({ id: taskId });
+    });
+
+    describe('of a partial submission', () => {
+      const other = '0192f7a0-0000-7000-8000-000000000009';
+      const approve = { decision: 'APPROVE' as const, itemReviews: [{ itemId, result: 'APPROVED' as const }] };
+      beforeEach(() => {
+        prisma.submission.findFirst.mockResolvedValue({
+          id: submissionId, status: 'SUBMITTED', taskId, projectId, attemptNo: 2, isPartial: true, templateVersionId: 'v-1',
+          responses: [{ id: 'resp-1', itemId, item: { id: itemId, number: '1.1' } }],
+        });
+        prisma.checklistItem.findMany.mockResolvedValue([{ id: itemId }, { id: other }]);
+      });
+
+      it('keeps the work order open for the rest when approved', async () => {
+        await service.reviewSubmission(submissionId, approve, actorId, scope);
+        expect(prisma.submission.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'APPROVED' }) }));
+        expect(prisma.workOrder.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'ONGOING', actualCompletionAt: null }) }));
+        expect(prisma.outboxEvent.create.mock.calls[0][0].data.payload).toMatchObject({ decision: 'APPROVE', partial: true });
+      });
+
+      it('completes the work order when it brings the last required items', async () => {
+        prisma.submission.findMany.mockResolvedValue([{ templateVersionId: 'v-1', templateVersion: 1, responses: [{ itemId: other }] }]);
+        await service.reviewSubmission(submissionId, approve, actorId, scope);
+        expect(prisma.workOrder.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'COMPLETED' }) }));
+        expect(prisma.outboxEvent.create.mock.calls[0][0].data.payload.partial).toBeUndefined();
+      });
+
+      it('sends it back for rework like any other', async () => {
+        await service.reviewSubmission(submissionId, { decision: 'REJECT_REWORK', comment: 'Blurred', itemReviews: [{ itemId, result: 'REJECTED' }] } as any, actorId, scope);
+        expect(prisma.workOrder.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'RECTIFYING' }) }));
+      });
     });
 
     it('looks the submission up within the caller’s scope', async () => {

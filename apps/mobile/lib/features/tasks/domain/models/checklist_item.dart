@@ -19,6 +19,8 @@ class ChecklistItem {
     this.responseType = 'RESULT_ONLY',
     this.severity,
     this.sectionTitle,
+    this.allowsPartial = false,
+    this.isApproved = false,
   });
 
   /// One item of a published template version, as `/qc/tasks/:id/checklist`
@@ -38,6 +40,7 @@ class ChecklistItem {
       responseType: json['responseType'] as String? ?? 'RESULT_ONLY',
       severity: json['severity'] as String?,
       sectionTitle: sectionTitle,
+      allowsPartial: json['allowsPartial'] as bool? ?? false,
     );
   }
 
@@ -61,6 +64,13 @@ class ChecklistItem {
   final String? severity;
   final String? sectionTitle;
 
+  /// The checklist lets this item go to QC before the rest is finished.
+  final bool allowsPartial;
+
+  /// QC approved this item in an earlier partial submission: it is done and
+  /// is not sent again.
+  final bool isApproved;
+
   bool get acceptsPhotos => maxPhotos == null || maxPhotos! > 0;
 
   bool get hasEvidence => evidenceList.isNotEmpty;
@@ -80,6 +90,7 @@ class ChecklistItem {
     String? verdict,
     List<TaskEvidence>? evidenceList,
     String? remarks,
+    bool? isApproved,
   }) {
     return ChecklistItem(
       id: id ?? this.id,
@@ -98,6 +109,8 @@ class ChecklistItem {
       responseType: responseType,
       severity: severity,
       sectionTitle: sectionTitle,
+      allowsPartial: allowsPartial,
+      isApproved: isApproved ?? this.isApproved,
     );
   }
 
@@ -146,6 +159,7 @@ class TaskChecklist {
     required this.versionId,
     required this.versionNumber,
     required this.items,
+    this.approvedItemIds = const {},
   });
 
   final String workOrderId;
@@ -155,6 +169,12 @@ class TaskChecklist {
   final String versionId;
   final int versionNumber;
   final List<ChecklistItem> items;
+
+  /// Items QC approved from earlier partial submissions of this work order.
+  final Set<String> approvedItemIds;
+
+  /// Whether any item may be sent to QC before the rest of the checklist.
+  bool get allowsPartial => items.any((i) => i.allowsPartial);
 
   factory TaskChecklist.fromJson(Map<String, dynamic> json) {
     final task = json['task'] as Map<String, dynamic>? ?? const {};
@@ -182,6 +202,10 @@ class TaskChecklist {
       versionId: version['id'] as String? ?? '',
       versionNumber: (version['version'] as num?)?.toInt() ?? 0,
       items: items,
+      approvedItemIds: {
+        for (final id in json['approvedItemIds'] as List<dynamic>? ?? const [])
+          if (id is String) id,
+      },
     );
   }
 }

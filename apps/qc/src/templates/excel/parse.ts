@@ -21,7 +21,7 @@ interface RowSection { row: number; number: string; title: string; items: RowIte
 
 const FIELD_COLUMNS: Record<string, ColumnKey> = {
   number: 'itemNo', requirementText: 'requirement', severity: 'severity', responseType: 'responseType',
-  selectOptions: 'options', minPhotos: 'minPhotos', maxPhotos: 'maxPhotos', minVideos: 'minVideos', maxVideos: 'maxVideos', allowsNa: 'allowNa',
+  selectOptions: 'options', minPhotos: 'minPhotos', maxPhotos: 'maxPhotos', minVideos: 'minVideos', maxVideos: 'maxVideos', allowsNa: 'allowNa', allowsPartial: 'allowPartial',
   isRequired: 'required', guidanceText: 'guidance',
 };
 
@@ -158,6 +158,7 @@ function readItem(cells: Cells, error: CellError): Record<string, unknown> {
   pick('responseType', parseResponseType, 'Result only, Text, Number, Yes/No, Select', 'responseType');
   pick('allowNa', parseBoolean, 'Yes, No', 'allowsNa');
   pick('required', parseBoolean, 'Yes, No', 'isRequired');
+  pick('allowPartial', parseBoolean, 'Yes, No', 'allowsPartial');
   for (const key of ['minPhotos', 'maxPhotos'] as const) {
     const raw = cells[key];
     if (raw === undefined) continue;

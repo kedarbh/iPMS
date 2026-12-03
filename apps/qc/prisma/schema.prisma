@@ -73,6 +73,8 @@ model ChecklistItem {
   minVideos       Int              @default(0)
   maxVideos       Int              @default(0)
   allowsNa        Boolean          @default(false)
+  /// May go to QC in a partial submission, before the rest of the checklist is done.
+  allowsPartial   Boolean          @default(false)
   isRequired      Boolean          @default(true)
   guidanceText    String?          @db.Text
   order           Int
@@ -108,6 +110,9 @@ model Submission {
   longitude         Decimal?          @db.Decimal(10, 7)
   distanceFromSiteM Int?
   geofenceStatus    String            @default("NOT_APPLICABLE") @db.VarChar(20)
+  /// Some of the checklist, sent for review before the rest is done. Approving
+  /// it keeps the work order open; its approved items are not asked for again.
+  isPartial         Boolean           @default(false)
   template          ChecklistTemplate @relation(fields: [templateId], references: [id])
   version           TemplateVersion   @relation(fields: [templateVersionId], references: [id])
   responses         ItemResponse[]

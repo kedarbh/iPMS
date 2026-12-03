@@ -210,8 +210,8 @@ function describe(event: WorkOrderEvent, name: (id: string | null | undefined) =
     case 'REASSIGNED': return <>Handed over from <b>{name(text('from'))}</b> to <b>{name(text('to'))}</b></>;
     case 'RESCHEDULED': return <>Due date moved from {formatDay(text('from'))} to <b>{formatDay(text('to'))}</b></>;
     case 'CANCELLED': return <>Cancelled — {text('reason')}</>;
-    case 'SUBMITTED': return <>Checklist submitted{d['attemptNo'] && Number(d['attemptNo']) > 1 ? ` (attempt ${d['attemptNo']})` : ''}</>;
-    case 'APPROVED': return <>Approved by QC{text('comment') ? ` — ${text('comment')}` : ''}</>;
+    case 'SUBMITTED': return <>{d['partial'] ? `Part of the checklist submitted${typeof d['itemCount'] === 'number' ? ` (${d['itemCount']} item${d['itemCount'] === 1 ? '' : 's'})` : ''}` : 'Checklist submitted'}{d['attemptNo'] && Number(d['attemptNo']) > 1 ? ` (attempt ${d['attemptNo']})` : ''}</>;
+    case 'APPROVED': return <>{d['partial'] ? 'Part approved by QC; the rest is still open' : 'Approved by QC'}{text('comment') ? ` — ${text('comment')}` : ''}</>;
     case 'REJECTED': return <>Sent back for rework{text('comment') ? ` — ${text('comment')}` : ''}</>;
     default: {
       // A new kind fails typecheck here until it is described.

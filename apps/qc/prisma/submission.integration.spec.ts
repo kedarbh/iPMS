@@ -255,3 +255,72 @@ describe('reviewSubmission scope', () => {
     expect((await prisma.workOrder.findUniqueOrThrow({ where: { id: bySite.taskId } })).status).toBe('COMPLETED');
   });
 });
+
+describe('partial submission for QC review', () => {
+  const seedTwoItems = async () => {
+    const seeded = await seedPublishedTemplate(prisma);
+    const { sectionId } = await prisma.checklistItem.update({ where: { id: seeded.itemId }, data: { allowsPartial: true } });
+    const second = await prisma.checklistItem.create({
+      data: { id: uuidv7(), sectionId, number: '1.2', requirementText: 'Earthing done', severity: 'NORMAL', responseType: 'RESULT_ONLY', order: 1 },
+    });
+    return { ...seeded, secondId: second.id };
+  };
+  const send = (task: SeededWorkOrder, versionId: string, itemIds: string[], partial?: boolean) => service.createSubmission({
+    taskId: task.id, siteId: task.siteId, projectId: task.projectId, templateVersionId: versionId,
+    idempotencyKey: `key-${uuidv7()}`, responses: itemIds.map((itemId) => ({ itemId, selfCheckResult: 'PASS' as const, mediaIds: [] })),
+    ...(partial ? { partial } : {}),
+  }, ACTOR, 'Bearer t');
+  const approve = (id: string, itemIds: string[]) => service.reviewSubmission(id, { decision: 'APPROVE', itemReviews: itemIds.map((itemId) => ({ itemId, result: 'APPROVED' as const })) }, ACTOR, GLOBAL);
+
+  it('approves part, keeps the work order open, then completes it with the rest', async () => {
+    const { versionId, itemId, secondId, templateId } = await seedTwoItems();
+    const task = await assignTask(templateId, { status: 'ONGOING' });
+
+    await expect(send(task, versionId, [itemId])).rejects.toThrow('every required item');
+    const part = await send(task, versionId, [itemId], true);
+    expect(part.isPartial).toBe(true);
+    expect((await prisma.workOrder.findUniqueOrThrow({ where: { id: task.id } })).status).toBe('REVIEWING');
+
+    await approve(part.id, [itemId]);
+    const open = await prisma.workOrder.findUniqueOrThrow({ where: { id: task.id } });
+    expect(open).toMatchObject({ status: 'ONGOING', actualCompletionAt: null, currentSubmissionId: part.id });
+
+    await expect(send(task, versionId, [itemId, secondId])).rejects.toThrow('Item 1.1 was already approved by QC');
+    const rest = await send(task, versionId, [secondId]);
+    expect(rest.attemptNo).toBe(2);
+    expect(await service.getSubmission(rest.id, GLOBAL)).toMatchObject({ progress: { itemCount: 2, approvedEarlier: [itemId] } });
+
+    await approve(rest.id, [secondId]);
+    const done = await prisma.workOrder.findUniqueOrThrow({ where: { id: task.id } });
+    expect(done.status).toBe('COMPLETED');
+    expect(done.actualCompletionAt).not.toBeNull();
+    await expect(send(task, versionId, [secondId], true)).rejects.toThrow('already been approved');
+
+    const reviewed = await prisma.outboxEvent.findMany({ where: { subject: 'qc.submission.reviewed' }, orderBy: { createdAt: 'asc' } });
+    expect(reviewed.map((e) => (e.payload as { partial?: boolean }).partial)).toEqual([true, undefined]);
+  });
+
+  it('refuses an item not marked for partial submission', async () => {
+    const { versionId, secondId, templateId } = await seedTwoItems();
+    const task = await assignTask(templateId, { status: 'ONGOING' });
+    await expect(send(task, versionId, [secondId], true)).rejects.toThrow('Item 1.2 cannot be submitted partially');
+  });
+
+  it('completes the work order when a partial submission turns out to cover everything', async () => {
+    const { versionId, itemId, secondId, templateId } = await seedTwoItems();
+    await prisma.checklistItem.update({ where: { id: secondId }, data: { allowsPartial: true } });
+    const task = await assignTask(templateId, { status: 'ONGOING' });
+    const all = await send(task, versionId, [itemId, secondId], true);
+    await approve(all.id, [itemId, secondId]);
+    expect((await prisma.workOrder.findUniqueOrThrow({ where: { id: task.id } })).status).toBe('COMPLETED');
+  });
+
+  it('keeps the rest on the version the approved part was made on, even once it is retired', async () => {
+    const { versionId, itemId, secondId, templateId } = await seedTwoItems();
+    const task = await assignTask(templateId, { status: 'ONGOING' });
+    const part = await send(task, versionId, [itemId], true);
+    await approve(part.id, [itemId]);
+    await prisma.templateVersion.update({ where: { id: versionId }, data: { status: 'RETIRED', retiredAt: new Date(Date.now() - 30 * DAY) } });
+    await expect(send(task, versionId, [secondId])).resolves.toMatchObject({ isPartial: false });
+  });
+});

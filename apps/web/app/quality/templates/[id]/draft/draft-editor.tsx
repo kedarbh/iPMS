@@ -149,6 +149,9 @@ export function DraftEditor({ templateId, version, revision: initialRevision, se
                     <label className="field"><span>Required</span>
                       <input type="checkbox" checked={item.isRequired} onChange={(e) => updateItem(section, item, { isRequired: e.target.checked })} />
                     </label>
+                    <label className="field" title="The field engineer can send this item to QC before the rest of the checklist is done"><span>Partial submission</span>
+                      <input type="checkbox" checked={item.allowsPartial} onChange={(e) => updateItem(section, item, { allowsPartial: e.target.checked })} />
+                    </label>
                   </div>
                   {item.responseType === 'SELECT' ? (
                     <label className="field">Options (one per line)

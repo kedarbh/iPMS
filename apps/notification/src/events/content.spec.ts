@@ -24,6 +24,23 @@ describe('submittedContent', () => {
   });
 });
 
+describe('partial submissions', () => {
+  it('tells the reviewer only part of the checklist was sent', () => {
+    expect(submittedContent({ ...SUBMITTED, partial: true })).toMatchObject({
+      title: 'Partial submission awaiting review',
+      body: 'Part of Work order "Tower foundation check" at KOS121 was submitted for review (attempt 2). The rest is still in progress.',
+    });
+  });
+
+  it('tells the engineer the part is approved and the rest is still to do', () => {
+    expect(reviewedContent({ ...REVIEWED, partial: true })).toMatchObject({
+      type: 'QC_SUBMISSION_APPROVED',
+      title: 'Partial submission approved',
+      body: 'The items you sent from Work order "Tower foundation check" at KOS121 were approved. Finish the rest and submit them for review.',
+    });
+  });
+});
+
 describe('reviewedContent', () => {
   it('approves', () => {
     expect(reviewedContent(REVIEWED)).toMatchObject({

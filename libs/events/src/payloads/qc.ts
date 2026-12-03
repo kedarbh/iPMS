@@ -16,6 +16,8 @@ export interface QcSubmissionSubmitted {
   attemptNo: number;
   submittedBy: string;
   submittedAt: string;
+  /** Only some of the checklist; absent on events from before partial submissions. */
+  partial?: boolean;
 }
 
 export interface QcSubmissionReviewed {
@@ -33,6 +35,8 @@ export interface QcSubmissionReviewed {
   reviewedBy: string;
   reviewedAt: string;
   comment: string | null;
+  /** Approved, but only part of the checklist: the work order stays open for the rest. */
+  partial?: boolean;
 }
 
 /** A work order left the open states without completing. `cancelledAt` is ISO-8601. */

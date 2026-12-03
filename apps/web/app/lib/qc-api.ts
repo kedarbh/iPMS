@@ -43,6 +43,8 @@ export interface ChecklistItem {
   id: string; sectionId: string; number: string; requirementText: string;
   severity: Severity; responseType: ResponseType; selectOptions: string[];
   minPhotos: number; maxPhotos: number; minVideos: number; maxVideos: number; allowsNa: boolean; isRequired: boolean;
+  /** Can go to QC in a partial submission. Absent from versions published before the option existed. */
+  allowsPartial?: boolean;
   guidanceText: string | null; order: number;
 }
 
@@ -84,12 +86,16 @@ export interface Submission {
   submittedBy: string; submittedAt: string | null;
   reviewedBy: string | null; reviewedAt: string | null; reviewComment: string | null;
   integrityHash: string; idempotencyKey: string; deviceId: string | null;
+  /** Only some of the checklist, sent for review before the rest is done. */
+  isPartial: boolean;
 }
 
 export type SubmissionDetail = Submission & {
   responses: (ItemResponse & { item: ChecklistItem; media: ItemMedia[] })[];
   decisions: ReviewDecision[];
   template: ChecklistTemplate;
+  /** The whole checklist's size and the items QC approved in earlier partial submissions. */
+  progress?: { itemCount: number; approvedEarlier: string[] };
 };
 
 const T = '/api/v1/qc/templates';
