@@ -293,6 +293,23 @@ describe('payment actions', () => {
     expect(await actions.payAction(EMPTY, form({ id: 'r-1', mode: 'BITCOIN', reference: 'x', paidOn: '2026-10-05' }))).toEqual({ error: 'Choose how it was paid.' });
   });
 
+  it('refuses a payment dated after today in Kathmandu, before calling the service', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-02T20:00:00Z'), toFake: ['Date'] });
+    try {
+      expect(await actions.payAction(EMPTY, form({ id: 'r-1', mode: 'CASH', reference: 'V-1', paidOn: '2026-12-04' })))
+        .toEqual({ error: 'The payment date cannot be later than today.' });
+      expect(await actions.cashReturnAction(EMPTY, form({ id: 'a-1', amount: '5', mode: 'CASH', reference: 'R', paidOn: '2026-12-04' })))
+        .toEqual({ error: 'The payment date cannot be later than today.' });
+      expect(api.payRequest).not.toHaveBeenCalled();
+      expect(api.returnCash).not.toHaveBeenCalled();
+      // Already 3 Dec in Kathmandu, though still 2 Dec in UTC.
+      await actions.payAction(EMPTY, form({ id: 'r-1', mode: 'CASH', reference: 'V-1', paidOn: '2026-12-03' }));
+      expect(api.payRequest).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('needs the reference, the date and the mode to record returned cash', async () => {
     const full = { id: 'a-1', amount: '3,000', mode: 'CASH', reference: 'V-1', paidOn: '2026-10-05' };
     expect(await actions.cashReturnAction(EMPTY, form({ ...full, reference: '' }))).toEqual({ error: 'Enter the reference and the date.' });

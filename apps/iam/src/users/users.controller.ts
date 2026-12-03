@@ -47,10 +47,14 @@ export class UsersController {
   }
 
   /**
-   * The caller's own profile edit. No permission: anyone signed in may update
-   * their own name, email, or employee code.
+   * The caller's own profile edit, for those who may edit users at all. Name
+   * and email are identity the organisation owns, so a user without
+   * `user.update` cannot rename themselves; whoever administers users does it
+   * for them. A password is not profile: `auth/change-password` stays open to
+   * everyone signed in.
    */
   @Patch('users/me')
+  @RequirePermission('user.update')
   async updateMe(@Body() body: unknown, @Req() req: { user: AuthzUser }) {
     return this.users.updateSelf(req.user.id, UpdateSelfProfileSchema.parse(body));
   }

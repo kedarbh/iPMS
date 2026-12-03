@@ -12,20 +12,20 @@ import { ViewerOverview } from './overview/viewer-overview';
  * One address, seven homes, chosen by role: managers land on their decision
  * queue (work orders and finance), QC on the review desk, Project Directors on
  * their portfolio, Finance on the finance workspace, engineers on their own
- * work and money, Viewers on a read-only portfolio, and everyone else
- * (administrators included) on the organisation overview. Which home is a view
+ * work and money, administrators on the organisation overview, and Viewers
+ * and anyone without a recognised role on the read-only portfolio. Which home is a view
  * choice, never a boundary — every one reads through the gateway as the
  * signed-in person.
  */
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ log?: string; decided?: string }> }) {
   const viewer = await getCurrentUser();
-  switch (viewer.state === 'ready' ? homeFor(viewer.data.roles) : 'admin') {
+  switch (viewer.state === 'ready' ? homeFor(viewer.data.roles) : 'viewer') {
     case 'manager': return <ManagerOverview />;
     case 'director': return <DirectorOverview decided={(await searchParams).decided} />;
     case 'qc': return <QcOverview />;
     case 'finance': redirect('/finance');
-    case 'viewer': return <ViewerOverview />;
     case 'engineer': return <EngineerOverview canViewFinance={viewer.state === 'ready' && hasPermission(viewer.data, 'finance_request.view')} />;
-    default: return <AdminOverview searchParams={searchParams} />;
+    case 'admin': return <AdminOverview searchParams={searchParams} />;
+    default: return <ViewerOverview />;
   }
 }

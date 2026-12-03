@@ -146,6 +146,13 @@ export async function rejectAction(_previous: FormState, form: FormData): Promis
   return fromQueue(form) ? { done: true } : nextAfterDecision(id);
 }
 
+const FUTURE_PAYMENT = { error: 'The payment date cannot be later than today.' };
+
+/** True when `day` (`YYYY-MM-DD`) is after today in Kathmandu. The service refuses it too; this only says so sooner. */
+function isAfterToday(day: string): boolean {
+  return day.slice(0, 10) > new Date(Date.now() + 345 * 60_000).toISOString().slice(0, 10);
+}
+
 /** Blank details are sent as nothing: the service wants them only when money actually moves. */
 export async function payAction(_previous: FormState, form: FormData): Promise<FormState> {
   const id = requiredId(form);
@@ -157,6 +164,7 @@ export async function payAction(_previous: FormState, form: FormData): Promise<F
   const note = optional(form, 'note');
   const balanceReceived = optional(form, 'balanceReceived') === 'yes';
   if (balanceReceived && (!mode || !reference || !paidOn)) return { error: 'Enter how the balance was handed over, the reference and the date.' };
+  if (paidOn && isAfterToday(paidOn)) return FUTURE_PAYMENT;
   const body: Partial<PaymentInput> & { balanceReceived?: boolean } = {
     ...(mode ? { mode } : {}), ...(reference ? { reference } : {}), ...(paidOn ? { paidOn } : {}), ...(note ? { note } : {}),
     ...(balanceReceived ? { balanceReceived: true } : {}),
@@ -175,6 +183,7 @@ export async function cashReturnAction(_previous: FormState, form: FormData): Pr
   const paidOn = optional(form, 'paidOn');
   if (!isMode(mode)) return { error: 'Choose how it was returned.' };
   if (!reference || !paidOn) return { error: 'Enter the reference and the date.' };
+  if (isAfterToday(paidOn)) return FUTURE_PAYMENT;
   const note = optional(form, 'note');
   return settle(await returnCash(id, { amount, mode, reference, paidOn, ...(note ? { note } : {}) }), pages(id));
 }

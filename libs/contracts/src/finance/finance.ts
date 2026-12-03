@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { UuidSchema } from '../common/ids.js';
 import { PaginationSchema } from '../common/pagination.js';
+import { kathmanduDay } from '../common/calendar.js';
 
 /** Finance deals in one currency. It is a constant, not a column, so a second currency is a deliberate change. */
 export const FINANCE_CURRENCY = 'NPR';
@@ -90,10 +91,21 @@ export type ApproveDto = z.infer<typeof ApproveSchema>;
 export const CommentSchema = z.object({ comment: CommentText }).strict();
 export const OptionalCommentSchema = z.object({ comment: CommentText.optional() }).strict();
 
+/**
+ * The day money moved: a calendar day, never later than today in Kathmandu.
+ * Money cannot have been paid tomorrow, and a future date would also push the
+ * settle-by day out. Compared as `YYYY-MM-DD`, so it is checked at the moment
+ * of parsing rather than fixed when the module loads.
+ */
+export const PaidOnSchema = z.coerce.date().refine(
+  (day) => Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) <= kathmanduDay(new Date()),
+  { message: 'The payment date cannot be later than today' },
+);
+
 export const PaymentDetailsSchema = z.object({
   mode: PaymentModeSchema,
   reference: TextSchema(100),
-  paidOn: z.coerce.date(),
+  paidOn: PaidOnSchema,
   note: z.string().trim().max(500).optional(),
   proofMediaId: UuidSchema.optional(),
 });

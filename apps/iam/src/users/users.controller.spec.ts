@@ -89,10 +89,10 @@ describe('UsersController.me', () => {
     expect(permissionOf('me')).toBeUndefined();
   });
 
-  it('updates the caller profile via updateMe with no permission required', async () => {
+  it('updates the caller profile only for those who may update users', async () => {
     const { controller, users } = build();
     await controller.updateMe({ fullName: 'Updated Self' }, req);
     expect(users.updateSelf).toHaveBeenCalledWith(ACTOR, { fullName: 'Updated Self' });
-    expect(permissionOf('updateMe')).toBeUndefined();
+    expect(permissionOf('updateMe')).toBe('user.update');
   });
 });

@@ -149,8 +149,9 @@ export type HomeView = 'admin' | 'manager' | 'director' | 'qc' | 'finance' | 'en
 
 /**
  * Which home a signed-in person lands on. The most senior role wins, and
- * anyone without a role of their own (a custom role, say) gets the
- * organisation view, which only shows what their permissions already allow.
+ * anyone without a recognised role (a custom role, say, or none) gets the
+ * read-only viewer home: the least a person can be shown, never the
+ * administrator's organisation view by default.
  */
 export function homeFor(roles: readonly string[]): HomeView {
   if (roles.includes('SUPER_ADMIN')) return 'admin';
@@ -159,7 +160,6 @@ export function homeFor(roles: readonly string[]): HomeView {
   if (roles.includes('QC_MANAGER')) return 'qc';
   if (roles.includes('FINANCE')) return 'finance';
   if (roles.includes('FIELD_ENGINEER')) return 'engineer';
-  // Read-only people get a read-only home: no decisions, no actions, no ledger.
-  if (roles.includes('VIEWER')) return 'viewer';
-  return 'admin';
+  // VIEWER and anyone unrecognised get the read-only home: no decisions, no actions, no ledger.
+  return 'viewer';
 }

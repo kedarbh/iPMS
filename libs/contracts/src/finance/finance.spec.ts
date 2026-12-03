@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { uuidv7 } from '../common/ids.js';
 import {
   ApproveSchema, CashReturnSchema, CommentSchema, CreateRequestSchema, InvoiceInputSchema, ListRequestsQuerySchema, MoneySchema,
@@ -86,6 +86,28 @@ describe('payments', () => {
   });
   it('refuses a mode we do not support', () => {
     expect(PaymentDetailsSchema.safeParse({ ...details, mode: 'BITCOIN' }).success).toBe(false);
+  });
+  describe('payment date', () => {
+    afterEach(() => { vi.useRealTimers(); });
+    // 20:00 UTC on 2 Dec is already 01:45 on 3 Dec in Kathmandu.
+    const at = (iso: string) => vi.useFakeTimers({ now: new Date(iso), toFake: ['Date'] });
+
+    it('takes today and earlier days in Kathmandu', () => {
+      at('2026-12-02T20:00:00Z');
+      expect(PaymentDetailsSchema.safeParse({ ...details, paidOn: '2026-12-03' }).success).toBe(true);
+      expect(PaymentDetailsSchema.safeParse({ ...details, paidOn: '2026-11-30' }).success).toBe(true);
+    });
+    it('refuses a day after today in Kathmandu', () => {
+      at('2026-12-02T20:00:00Z');
+      const res = PaymentDetailsSchema.safeParse({ ...details, paidOn: '2026-12-04' });
+      expect(res.success).toBe(false);
+      expect(res.error?.issues[0]?.message).toBe('The payment date cannot be later than today');
+    });
+    it('applies to pay, settlement and cash-return bodies alike', () => {
+      at('2026-12-03T06:00:00Z');
+      expect(PayRequestSchema.safeParse({ paidOn: '2026-12-04' }).success).toBe(false);
+      expect(CashReturnSchema.safeParse({ ...details, amount: '10', paidOn: '2026-12-04' }).success).toBe(false);
+    });
   });
   it('needs an amount to return cash', () => {
     expect(CashReturnSchema.safeParse(details).success).toBe(false);
