@@ -1,3 +1,4 @@
+import { getCurrentUser, hasPermission } from '../lib/iam-api';
 import { getMyProfile } from '../lib/user-api';
 import { initialsOf, Sidebar, StatePage, TopActions } from '../shell';
 import { ProfileManager } from './profile-form';
@@ -8,7 +9,7 @@ function formatDate(iso: string | null): string {
 
 /** The signed-in user's profile and self-management center. */
 export default async function ProfilePage() {
-  const me = await getMyProfile();
+  const [me, viewer] = await Promise.all([getMyProfile(), getCurrentUser()]);
   if (me.state === 'unauthenticated') {
     return <StatePage title="Sign in to see your profile"><a className="primary-button" href="/login">Sign in</a></StatePage>;
   }
@@ -16,6 +17,8 @@ export default async function ProfilePage() {
     return <StatePage title="Your profile is not available"><p>{me.message}</p></StatePage>;
   }
   const user = me.data;
+  // Only those who may edit users may edit their own name and email; the service enforces the same rule.
+  const mayEdit = viewer.state === 'ready' && hasPermission(viewer.data, 'user.update');
   const primaryRole = user.roles[0]?.name ?? 'Standard User';
 
   return (
@@ -79,7 +82,7 @@ export default async function ProfilePage() {
           </section>
 
           {/* Interactive Profile Management Hub */}
-          <ProfileManager user={user} />
+          <ProfileManager user={user} mayEdit={mayEdit} />
         </div>
       </section>
     </main>

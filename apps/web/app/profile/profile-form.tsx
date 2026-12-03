@@ -41,7 +41,31 @@ function FormStatusMessage({ state }: { state: FormState }) {
   return null;
 }
 
-export function ProfileManager({ user }: { user: User }) {
+/** The details a user without `user.update` sees: read-only, with who to ask instead. */
+function ProfileDetails({ user }: { user: User }) {
+  return (
+    <>
+      <dl className="facts">
+        <div><dt>Full name</dt><dd>{user.fullName}</dd></div>
+        <div><dt>Email address</dt><dd>{user.email}</dd></div>
+        <div><dt>Employee code</dt><dd>{user.employeeCode ?? '—'}</dd></div>
+      </dl>
+      <div className="roles-policy-note">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="16" x2="12" y2="12" />
+          <line x1="12" y1="8" x2="12.01" y2="8" />
+        </svg>
+        <span>
+          Your name, email and employee code are managed by your administrator. Ask them if something needs to change.
+          You can still change your own password under Security &amp; Credentials.
+        </span>
+      </div>
+    </>
+  );
+}
+
+export function ProfileManager({ user, mayEdit }: { user: User; mayEdit: boolean }) {
   const [activeTab, setActiveTab] = useState<'details' | 'security' | 'roles'>('details');
   const [state, action] = useActionStateWithToast(updateMyProfileAction, EMPTY, 'Profile saved');
 
@@ -60,7 +84,7 @@ export function ProfileManager({ user }: { user: User }) {
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
             <circle cx="12" cy="7" r="4" />
           </svg>
-          Edit Profile
+          {mayEdit ? 'Edit Profile' : 'Profile'}
         </button>
         <button
           type="button"
@@ -95,11 +119,13 @@ export function ProfileManager({ user }: { user: User }) {
           <div className="panel-header">
             <div>
               <h2>Personal Information</h2>
-              <p>Manage your account name, email address, and employee identifier.</p>
+              <p>{mayEdit
+                ? 'Manage your account name, email address, and employee identifier.'
+                : 'Your account name, email address, and employee identifier.'}</p>
             </div>
           </div>
 
-          <form action={action} className="profile-form">
+          {mayEdit ? <form action={action} className="profile-form">
             <FormStatusMessage state={state} />
 
             <div className="form-grid">
@@ -146,7 +172,7 @@ export function ProfileManager({ user }: { user: User }) {
                 Changes are saved directly to your Axiom identity account.
               </p>
             </div>
-          </form>
+          </form> : <ProfileDetails user={user} />}
         </section>
       ) : null}
 

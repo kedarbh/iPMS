@@ -175,7 +175,7 @@ export async function Sidebar({ active }: { active: Section }) {
   const queued = queue?.state === 'ready' ? queue.data.total : 0;
   const mayReadDocumentation = viewer.state === 'ready' && mayReadDocs(viewer.data);
   const collapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === SIDEBAR_COLLAPSED;
-  const home = viewer.state === 'ready' ? homeFor(viewer.data.roles) : 'admin';
+  const home = viewer.state === 'ready' ? homeFor(viewer.data.roles) : 'viewer';
   const manager = home === 'manager';
   // QC and field staff share the manager's grouped menu; the cash-in-hand records are for everyone else.
   const staff = home === 'qc' || home === 'engineer';

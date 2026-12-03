@@ -134,8 +134,8 @@ describe('homeFor', () => {
     [['VIEWER'], 'viewer'],
     [['FIELD_ENGINEER', 'VIEWER'], 'engineer'],
     [['VIEWER', 'SOME_CUSTOM_ROLE'], 'viewer'],
-    [['SOME_CUSTOM_ROLE'], 'admin'],
-    [[], 'admin'],
+    [['SOME_CUSTOM_ROLE'], 'viewer'],
+    [[], 'viewer'],
   ])('%j lands on the %s home', (roles, expected) => {
     expect(homeFor(roles)).toBe(expected);
   });

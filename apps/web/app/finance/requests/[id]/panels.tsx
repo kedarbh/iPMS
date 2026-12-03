@@ -10,7 +10,8 @@ import { formatMoney, type RequestAction } from '../../model';
 type Act = (state: FormState, form: FormData) => Promise<FormState>;
 type Subject = Pick<FinanceRequest, 'id' | 'number' | 'kind' | 'status' | 'requestedAmount' | 'approvedAmount'>;
 
-const today = (): string => new Date().toISOString().slice(0, 10);
+/** Today in Kathmandu as `YYYY-MM-DD`, the latest day a payment may carry. Mirrors kathmanduDay in @ipms/contracts. */
+const today = (): string => new Date(Date.now() + 345 * 60_000).toISOString().slice(0, 10);
 
 export function PaymentFields({ required }: { required: boolean }) {
   return (
@@ -23,7 +24,7 @@ export function PaymentFields({ required }: { required: boolean }) {
         </select>
       </label>
       <label className="field">Reference<input name="reference" required={required} maxLength={100} placeholder="Transaction or voucher number" /></label>
-      <label className="field">Date<input name="paidOn" type="date" required={required} defaultValue={today()} /></label>
+      <label className="field">Date<input name="paidOn" type="date" required={required} defaultValue={today()} max={today()} /></label>
       <label className="field">Note<input name="note" maxLength={500} /></label>
     </div>
   );
