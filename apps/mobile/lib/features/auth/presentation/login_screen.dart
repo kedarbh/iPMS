@@ -335,21 +335,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                   // Which server this app signs in to, and a way to change it
                   // without rebuilding (e.g. a laptop's address on the LAN).
-                  const SizedBox(height: 16),
-                  TextButton.icon(
-                    key: const Key('server-settings'),
-                    icon: const Icon(Icons.dns_outlined, size: 16),
-                    label: Text(
-                      'Server: ${Uri.tryParse(AppConfig.apiBaseUrl)?.authority ?? AppConfig.apiBaseUrl}',
-                      style: AppTypography.caption,
+                  // Not offered in release builds: see AppConfig.serverSwitchEnabled.
+                  if (AppConfig.serverSwitchEnabled) ...[
+                    const SizedBox(height: 16),
+                    TextButton.icon(
+                      key: const Key('server-settings'),
+                      icon: const Icon(Icons.dns_outlined, size: 16),
+                      label: Text(
+                        'Server: ${Uri.tryParse(AppConfig.apiBaseUrl)?.authority ?? AppConfig.apiBaseUrl}',
+                        style: AppTypography.caption,
+                      ),
+                      onPressed: isLoading
+                          ? null
+                          : () async {
+                              await ServerSettingsSheet.show(context);
+                              if (mounted) setState(() {});
+                            },
                     ),
-                    onPressed: isLoading
-                        ? null
-                        : () async {
-                            await ServerSettingsSheet.show(context);
-                            if (mounted) setState(() {});
-                          },
-                  ),
+                  ],
                 ],
               ),
             ),

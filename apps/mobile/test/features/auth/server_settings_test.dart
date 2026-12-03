@@ -13,7 +13,10 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     AppConfig.setCustomApiUrl(null);
   });
-  tearDown(() => AppConfig.setCustomApiUrl(null));
+  tearDown(() {
+    AppConfig.setCustomApiUrl(null);
+    AppConfig.isRelease = false;
+  });
 
   test('normalizes what a person types into a base URL', () {
     expect(AppConfig.normalizeApiUrl('192.168.68.57:3000'), 'http://192.168.68.57:3000');
@@ -65,5 +68,34 @@ void main() {
     expect(identical(before, after), isFalse);
     expect(after.dio.options.baseUrl, 'http://10.0.0.5:3000');
     expect(await TokenStorage().getApiBaseUrl(), 'http://10.0.0.5:3000');
+  });
+
+  group('release builds', () {
+    setUp(() => AppConfig.isRelease = true);
+
+    test('accept only HTTPS addresses, and assume HTTPS for a bare one', () {
+      expect(AppConfig.normalizeApiUrl('ipms.example.com'), 'https://ipms.example.com');
+      expect(AppConfig.normalizeApiUrl('https://ipms.example.com/'), 'https://ipms.example.com');
+      expect(AppConfig.normalizeApiUrl('http://ipms.example.com'), isNull);
+      expect(AppConfig.normalizeApiUrl('http://192.168.68.57:3000'), isNull);
+    });
+
+    test('do not offer server switching', () {
+      expect(AppConfig.serverSwitchEnabled, isFalse);
+    });
+
+    test('ignore a server address saved by an earlier build', () {
+      AppConfig.setCustomApiUrl('https://evil.example.com');
+      expect(AppConfig.apiBaseUrl, AppConfig.builtInApiBaseUrl);
+    });
+
+    testWidgets('the sheet refuses to save even if opened', (tester) async {
+      await pumpSheet(tester, (_) async {});
+      await tester.enterText(find.byKey(const Key('server-url')), 'https://evil.example.com');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(AppConfig.apiBaseUrl, AppConfig.builtInApiBaseUrl);
+      expect(await TokenStorage().getApiBaseUrl(), isNull);
+    });
   });
 }
